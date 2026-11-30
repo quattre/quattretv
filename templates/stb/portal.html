@@ -1201,7 +1201,8 @@
     // Con 'letra_grande' el video encoge y deja sitio a la informacion del
     // canal con letra mas grande. Las mismas proporciones que .letra-grande
     // en el CSS (#preview, #preview-cap y .tapa).
-    var HUECO_LETRA_GRANDE = { x: 0.390, y: 0.111, ancho: 0.470, alto: 0.470 };
+    // Pegado a la derecha, donde acababa el grande (95,2 %), para no dejar hueco.
+    var HUECO_LETRA_GRANDE = { x: 0.482, y: 0.111, ancho: 0.470, alto: 0.470 };
 
     // Rejilla del plano de video del deco. No es la resolucion del televisor:
     // es la que declaramos en init() con SetViewport, y el propio deco se
@@ -3450,6 +3451,11 @@
                 document.body.className += ' letra-grande';
                 HUECO_LISTA = HUECO_LETRA_GRANDE;
                 if (view !== "rejilla") HUECO = HUECO_LISTA;
+                // Las filas son mas altas: lo medido con la letra de antes ya no vale.
+                filasCaben = {}; comprobadas = {}; rellenos = {};
+                var viejos = document.querySelectorAll('style[id^="relleno-"]');
+                for (var rv = 0; rv < viejos.length; rv++) viejos[rv].parentNode.removeChild(viejos[rv]);
+                if (view === "list" && !isFullscreen && channels.length) try { showChannels(); } catch (err) {}
                 // Si la vista previa ya estaba puesta, a su sitio nuevo.
                 if (view === "list" && !isFullscreen) try { setViewportPreview(); } catch (err) {}
             }
@@ -5713,7 +5719,7 @@
         if (favOnly || genreFilter || soloRadio) h += '<div class="counter">' + esc(etiqueta) + '</div>';
         h += '</div>';
 
-        h += '<div class="list">';
+        h += '<div class="list lista-canales">';
         var visible = filasDe("canales", 11);
         var start = ventanaDe("canales", currentChannel, visible, channels.length);
         var end = Math.min(channels.length, start + visible);
@@ -8272,11 +8278,18 @@
            pantalla completa, crece. Todo lo de aqui esta repetido en el bloque
            de 1280 con las mismas reglas: si falta alguna alli, en el deco
            mandaria el valor de 1920. */
-        .letra-grande #preview { width: 902px; height: 508px; }
+        .letra-grande #preview { left: 925px; width: 902px; height: 508px; }
         .letra-grande #preview-cap { top: 668px; }
         .letra-grande .tapa.b { top: 58.1%; height: 41.9%; background-position: 0 -628px; }
-        .letra-grande .tapa.i { height: 47%; }
-        .letra-grande .tapa.d { left: 86%; width: 14%; height: 47%; background-position: -1651px -120px; }
+        .letra-grande .tapa.i { width: 48.2%; height: 47%; }
+        .letra-grande .tapa.d { height: 47%; }
+        .letra-grande .lista-canales .item { padding: 16px 20px 15px; }
+        .letra-grande .lista-canales .num { font-size: 45px; width: 84px; }
+        .letra-grande .lista-canales .name { font-size: 36px; }
+        .letra-grande .lista-canales .epg { font-size: 25px; margin-top: 4px; }
+        .letra-grande .lista-canales .epg .t { font-size: 22px; }
+        .letra-grande .lista-canales .hd, .letra-grande .lista-canales .rec,
+        .letra-grande .lista-canales .live, .letra-grande .lista-canales .st { font-size: 16px; }
         .letra-grande #preview-cap .t { font-size: 57px; }
         .letra-grande #preview-cap .e { font-size: 36px; margin-top: 10px; }
         .letra-grande #preview-cap .e.despues { font-size: 32px; margin-top: 6px; color: #d9dcde; }
@@ -9046,11 +9059,18 @@
             .pinbox { font-size: 37px; letter-spacing: 8px; padding: 15px 21px; min-width: 187px; }
 
             /* Letra grande: las mismas reglas que en 1920 (ver arriba). */
-            .letra-grande #preview { width: 602px; height: 338px; }
+            .letra-grande #preview { left: 617px; width: 602px; height: 338px; }
             .letra-grande #preview-cap { top: 446px; }
             .letra-grande .tapa.b { top: 58.1%; height: 41.9%; background-position: 0 -418px; }
-            .letra-grande .tapa.i { height: 47%; }
-            .letra-grande .tapa.d { left: 86%; width: 14%; height: 47%; background-position: -1101px -80px; }
+            .letra-grande .tapa.i { width: 48.2%; height: 47%; }
+            .letra-grande .tapa.d { height: 47%; }
+            .letra-grande .lista-canales .item { padding: 11px 13px 10px; }
+            .letra-grande .lista-canales .num { font-size: 30px; width: 56px; }
+            .letra-grande .lista-canales .name { font-size: 24px; }
+            .letra-grande .lista-canales .epg { font-size: 17px; margin-top: 3px; }
+            .letra-grande .lista-canales .epg .t { font-size: 15px; }
+            .letra-grande .lista-canales .hd, .letra-grande .lista-canales .rec,
+            .letra-grande .lista-canales .live, .letra-grande .lista-canales .st { font-size: 11px; }
             .letra-grande #preview-cap .t { font-size: 38px; }
             .letra-grande #preview-cap .e { font-size: 24px; margin-top: 7px; }
             .letra-grande #preview-cap .e.despues { font-size: 21px; margin-top: 4px; color: #d9dcde; }
