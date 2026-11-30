@@ -721,6 +721,15 @@ def handle_get_modules(request):
         ozap = []
     if device and (device.mac_address in ozap or device.model in ozap or 'todos' in ozap):
         modulos.append('osd_zapping')
+    # Vista previa mas pequeña y letra mas grande en la informacion del canal
+    # (debajo del video y a pantalla completa), para gente mayor que no la
+    # leia (a prueba en la oficina, 30/11/2026).
+    try:
+        lgr = cache.get('letra_grande') or []
+    except Exception:
+        lgr = []
+    if device and (device.mac_address in lgr or device.model in lgr or 'todos' in lgr):
+        modulos.append('letra_grande')
     # Aviso en el videoclub de que la peli puede empezar mas tarde (a prueba, 26/11/2026).
     try:
         avi = cache.get('aviso_inicio') or []

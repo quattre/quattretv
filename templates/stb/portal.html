@@ -1198,6 +1198,10 @@
     // En la parrilla el video va mas pequeño, arriba a la derecha.
     var HUECO_LISTA = HUECO;
     var HUECO_REJILLA = { x: 0.640, y: 0.056, ancho: 0.310, alto: 0.310 };
+    // Con 'letra_grande' el video encoge y deja sitio a la informacion del
+    // canal con letra mas grande. Las mismas proporciones que .letra-grande
+    // en el CSS (#preview, #preview-cap y .tapa).
+    var HUECO_LETRA_GRANDE = { x: 0.390, y: 0.111, ancho: 0.470, alto: 0.470 };
 
     // Rejilla del plano de video del deco. No es la resolucion del televisor:
     // es la que declaramos en init() con SetViewport, y el propio deco se
@@ -3441,6 +3445,14 @@
             // A prueba: el panel sin la imagen de fondo, por si es su repintado.
             if (conModulo('lista_lisa') && !/(^|\s)fondo-liso(\s|$)/.test(document.body.className))
                 document.body.className += ' fondo-liso';
+            // A prueba: video mas pequeño y letra mas grande en la informacion.
+            if (conModulo('letra_grande') && !/(^|\s)letra-grande(\s|$)/.test(document.body.className)) {
+                document.body.className += ' letra-grande';
+                HUECO_LISTA = HUECO_LETRA_GRANDE;
+                if (view !== "rejilla") HUECO = HUECO_LISTA;
+                // Si la vista previa ya estaba puesta, a su sitio nuevo.
+                if (view === "list" && !isFullscreen) try { setViewportPreview(); } catch (err) {}
+            }
             MENU = [];
             railPintado = '';      // la barra se vuelve a pintar con el menu nuevo
             for (var i = 0; i < MENU_COMPLETO.length; i++) {
@@ -8255,6 +8267,37 @@
             background: #33393d;
         }
 
+        /* Letra grande (a prueba, modulo 'letra_grande'): el video encoge al
+           47 % (HUECO_LETRA_GRANDE) y la informacion del canal, debajo y a
+           pantalla completa, crece. Todo lo de aqui esta repetido en el bloque
+           de 1280 con las mismas reglas: si falta alguna alli, en el deco
+           mandaria el valor de 1920. */
+        .letra-grande #preview { width: 902px; height: 508px; }
+        .letra-grande #preview-cap { top: 668px; }
+        .letra-grande .tapa.b { top: 58.1%; height: 41.9%; background-position: 0 -628px; }
+        .letra-grande .tapa.i { height: 47%; }
+        .letra-grande .tapa.d { left: 86%; width: 14%; height: 47%; background-position: -1651px -120px; }
+        .letra-grande #preview-cap .t { font-size: 57px; }
+        .letra-grande #preview-cap .e { font-size: 36px; margin-top: 10px; }
+        .letra-grande #preview-cap .e.despues { font-size: 32px; margin-top: 6px; color: #d9dcde; }
+        .letra-grande #preview-cap .e.despues .lbl { width: 150px; }
+        .letra-grande #preview-cap .e.despues .hh { width: 105px; }
+        .letra-grande #preview-cap .e.acciones { font-size: 27px; margin-top: 12px; }
+        .letra-grande .epg { font-size: 21px; color: #d3d7d9; }
+        .letra-grande .epg .t { font-size: 20px; color: #b9bec1; }
+        .letra-grande .cartel { height: 180px; max-width: 300px; }
+        .letra-grande .osd-num { font-size: 72px; }
+        .letra-grande .osd-ch { font-size: 46px; }
+        .letra-grande .osd-ch .hd, .letra-grande .osd-ch .st, .letra-grande .osd-ch .rec,
+        .letra-grande .osd-ch .live { font-size: 18px; }
+        .letra-grande .osd-prog { font-size: 34px; margin-top: 10px; }
+        .letra-grande .osd-epg { font-size: 28px; margin-top: 8px; color: #c3c8ca; }
+        .letra-grande .osd-descr { font-size: 26px; line-height: 34px; max-height: 68px; }
+        .letra-grande .osd-salto { font-size: 28px; }
+        .letra-grande .osd-reloj { font-size: 52px; }
+        .letra-grande .osd-pistas { font-size: 26px; }
+        .letra-grande .osd-cartel { height: 144px; max-width: 256px; }
+
         /* ---------- Superpuestos ---------- */
         /* Barra inferior a pantalla completa. Se degrada hacia arriba para que
            el texto se lea sobre cualquier imagen sin tapar el video. */
@@ -9001,6 +9044,33 @@
             #toast.arriba { top: 43px; bottom: auto; }
             #numjump { top: 43px; right: 48px; padding: 15px 28px; font-size: 40px; }
             .pinbox { font-size: 37px; letter-spacing: 8px; padding: 15px 21px; min-width: 187px; }
+
+            /* Letra grande: las mismas reglas que en 1920 (ver arriba). */
+            .letra-grande #preview { width: 602px; height: 338px; }
+            .letra-grande #preview-cap { top: 446px; }
+            .letra-grande .tapa.b { top: 58.1%; height: 41.9%; background-position: 0 -418px; }
+            .letra-grande .tapa.i { height: 47%; }
+            .letra-grande .tapa.d { left: 86%; width: 14%; height: 47%; background-position: -1101px -80px; }
+            .letra-grande #preview-cap .t { font-size: 38px; }
+            .letra-grande #preview-cap .e { font-size: 24px; margin-top: 7px; }
+            .letra-grande #preview-cap .e.despues { font-size: 21px; margin-top: 4px; color: #d9dcde; }
+            .letra-grande #preview-cap .e.despues .lbl { width: 100px; }
+            .letra-grande #preview-cap .e.despues .hh { width: 70px; }
+            .letra-grande #preview-cap .e.acciones { font-size: 18px; margin-top: 8px; }
+            .letra-grande .epg { font-size: 14px; color: #d3d7d9; }
+            .letra-grande .epg .t { font-size: 13px; color: #b9bec1; }
+            .letra-grande .cartel { height: 120px; max-width: 200px; }
+            .letra-grande .osd-num { font-size: 48px; }
+            .letra-grande .osd-ch { font-size: 30px; }
+            .letra-grande .osd-ch .hd, .letra-grande .osd-ch .st, .letra-grande .osd-ch .rec,
+            .letra-grande .osd-ch .live { font-size: 12px; }
+            .letra-grande .osd-prog { font-size: 23px; margin-top: 6px; }
+            .letra-grande .osd-epg { font-size: 19px; margin-top: 5px; color: #c3c8ca; }
+            .letra-grande .osd-descr { font-size: 17px; line-height: 23px; max-height: 46px; }
+            .letra-grande .osd-salto { font-size: 19px; }
+            .letra-grande .osd-reloj { font-size: 35px; }
+            .letra-grande .osd-pistas { font-size: 17px; }
+            .letra-grande .osd-cartel { height: 96px; max-width: 171px; }
         }
     </style>
 </head>
