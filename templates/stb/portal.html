@@ -174,12 +174,17 @@
     // cliente o el servidor, 24/11/2026). La hora de inicio se guarda tambien
     // en el aparato: si lo reinician en mitad del corte, se cuenta al arrancar.
     var corteDesde = 0;
+    // Si en algun momento del corte el deco estaba en reposo, nadie lo ha
+    // visto: se cuenta con "reposo" y el servidor no lo apunta. Un MAG540 que
+    // nadie miraba daba 114 cortes al dia, uno cada 10 min (30/11/2026).
+    var corteReposo = false;
 
-    function contarCorte(ms, reinicio) {
+    function contarCorte(ms, reinicio, reposo) {
         try { localStorage.removeItem('quattreCorte'); } catch (err) {}
         if (!(ms > 0)) return;
         api('type=stb&action=log&diag=' + encodeURIComponent(
-            'corte ' + Math.round(ms / 1000) + (reinicio ? ' reinicio' : '')), function() {}, true);
+            'corte ' + Math.round(ms / 1000) + (reinicio ? ' reinicio' : '') +
+            (reposo ? ' reposo' : '')), function() {}, true);
     }
 
     function corteAnterior() {
@@ -194,6 +199,7 @@
         if (!hayRed) return;      // ya estabamos avisando
         hayRed = false;
         corteDesde = Date.now();
+        corteReposo = enReposo || decoEnReposo();
         try { localStorage.setItem('quattreCorte', String(corteDesde)); } catch (err) {}
         graficosDelante();
         document.getElementById('sinred').style.display = 'block';
@@ -211,6 +217,7 @@
     }
 
     function probarRed() {
+        if (!corteReposo && (enReposo || decoEnReposo())) corteReposo = true;
         avisoRed('Reintentando...');
         // El latido es la peticion mas barata que hay, y ademas de paso le
         // dice al panel que este aparato sigue vivo.
@@ -225,7 +232,9 @@
         hayRed = true;
         clearTimeout(relojRed);
         document.getElementById('sinred').style.display = 'none';
-        contarCorte(Date.now() - corteDesde, false);
+        var dormido = enReposo || decoEnReposo();
+        contarCorte(Date.now() - corteDesde, false, corteReposo || dormido);
+        corteReposo = false;
 
         // Recuperarse de verdad, no solo quitar el cartel: se vuelve a pedir la
         // lista (los canales pueden haber cambiado) y se arranca otra vez lo
@@ -234,6 +243,20 @@
         var estabaViendo = playingChannelIdx;
         playingChannelIdx = -1;
         loadPage(0);
+        // En reposo no se vuelve a arrancar el video: nadie lo ve. Al
+        // encender con el boton ya vuelve a su canal (botonApagar).
+        if (dormido) {
+            if (isFullscreen && !canalReposo) canalReposo = channels[estabaViendo >= 0 ? estabaViendo : currentChannel] || null;
+            // Por si lo encienden de otra forma que con el boton.
+            var despierta = setInterval(function() {
+                if (enReposo || decoEnReposo()) return;
+                clearInterval(despierta);
+                var ch = canalReposo;
+                canalReposo = null;
+                if (ch && isFullscreen && !diferido && !videoAyuda) playChannel(ch);
+            }, 5000);
+            return;
+        }
         if (isFullscreen && channels[estabaViendo >= 0 ? estabaViendo : currentChannel]) {
             var ch = channels[estabaViendo >= 0 ? estabaViendo : currentChannel];
             playChannel(ch);

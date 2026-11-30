@@ -390,7 +390,7 @@ def handle_log(request):
             if seg:
                 from apps.devices import cortes
                 cortes.apuntar(device, int(seg.group(1)), client_ip_diag(request),
-                               reinicio=' reinicio' in datos)
+                               reinicio=' reinicio' in datos, reposo=' reposo' in datos)
         # Lo que va contando al probar un firmware, para la ficha del panel.
         if device and datos.startswith('firmware '):
             from apps.devices import eventos

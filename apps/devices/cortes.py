@@ -70,11 +70,16 @@ def _mismo(device, ip, inicio):
     return CorteConexion.objects.filter(q, inicio__range=(inicio - JUNTOS, inicio + JUNTOS))
 
 
-def apuntar(device, segundos, ip='', reinicio=False):
+def apuntar(device, segundos, ip='', reinicio=False, reposo=False):
     """Lo que cuenta el portal al volver la red."""
     segundos = max(0, min(int(segundos), 7 * 24 * 3600))
     if segundos < MINIMO:
         return              # no es un corte: ver arriba
+    # En reposo nadie lo ha visto; y los nuestros (la oficina) no son de un
+    # cliente. Quedan en el registro del deco, pero no se cuentan (30/11/2026:
+    # un MAG540 sin nadie delante daba 114 de los 145 cortes del dia).
+    if reposo or (ip and ip.startswith(NUESTRAS)):
+        return
     inicio = timezone.now() - timedelta(seconds=segundos)
     try:
         # El mismo corte ya sacado del registro de nginx: vale mas este.
