@@ -325,6 +325,12 @@
             d.push('gSTB=' + (typeof gSTB !== 'undefined'));
             d.push('sd=' + (sd ? sd.x.toFixed(3) + 'x' + sd.y.toFixed(3) : 'no'));
             try { if (typeof gSTB !== 'undefined') d.push('vmode=' + gSTB.RDir('vmode')); } catch (e2) {}
+            // Si el HDMI esta enchufado la tele es plana (16:9): para decidir la
+            // forma de la imagen sola con la salida en 576/480 (01/12/2026).
+            // Delante, que el registro corta a 400 caracteres.
+            if (typeof gSTB !== 'undefined') {
+                try { d.push('hdmi=' + (gSTB.GetHDMIConnectionState ? gSTB.GetHDMIConnectionState() : 'sin-api')); } catch (e2) { d.push('hdmi=error'); }
+            }
             d.push('pigviewport=' + !!(stbAPI && stbAPI.SetPIGViewport));
             d.push('settopwin=' + !!(stbAPI && stbAPI.SetTopWin));
             // Modelo y firmware delante: el registro corta a 400 caracteres.
