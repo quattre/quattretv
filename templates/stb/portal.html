@@ -6902,9 +6902,15 @@
                 // tiene por que tocar esto: con la salida en 576p o 480p (una
                 // tele plana puesta en modo antiguo) la imagen solo llena la
                 // pantalla "expandida"; en todo lo demas, "ajustada".
-                if (isNaN(forma) && stbAPI && /(576|480)p/i.test(modoSalida())) forma = 0;
+                // Se mira tambien el ajuste del deco y no solo vmode: un MAG520
+                // con el ajuste en 576p-50 paso a decir vmode=576i y volvieron
+                // las franjas (00:1A:79:73:74:74, 29/11/2026).
+                var ajuste = '';
+                try { ajuste = String(JSON.parse(stbAPI.GetEnv('{"varList":["tvsystem"]}')).result.tvsystem || ''); } catch (err) {}
+                if (isNaN(forma) && stbAPI && (/(576|480)p/i.test(modoSalida()) || /(576|480)p/i.test(ajuste))) forma = 0;
                 if (stbAPI && stbAPI.SetAspect && !isNaN(forma) && [0, 16, 32, 48, 64, 80].indexOf(forma) >= 0) {
                     stbAPI.SetAspect(forma);
+                    formaActual = forma;
                     if (forma !== 16) api('type=stb&action=log&diag=' + encodeURIComponent('forma de imagen ' + forma), function() {});
                 }
             } catch (err) {}
@@ -6963,6 +6969,26 @@
         informarAudio('cambio');
         var lang = String((l[i].lang && l[i].lang[0]) || '').toLowerCase();
         toast('Audio ' + (i + 1) + ' de ' + l.length + ': ' + (IDIOMAS[lang] || lang || 'sin nombre'));
+    }
+
+    // La tecla del marco del mando (117) cambia la forma de la imagen, como en
+    // Ministra, y se guarda en el servidor (Device.aspecto) para el arranque.
+    var FORMAS = [[16, 'Imagen normal'], [0, 'Imagen a toda la pantalla'],
+                  [64, 'Imagen ampliada'], [48, 'Imagen combinada']];
+    var formaActual = 16, relojForma = null;
+    function cambiarForma() {
+        if (!stbAPI || !stbAPI.SetAspect) return;
+        var i = -1;
+        for (var j = 0; j < FORMAS.length; j++) if (FORMAS[j][0] === formaActual) i = j;
+        var nueva = FORMAS[(i + 1) % FORMAS.length];
+        formaActual = nueva[0];
+        try { stbAPI.SetAspect(formaActual); } catch (err) {}
+        toast(nueva[1]);
+        clearTimeout(relojForma);
+        relojForma = setTimeout(function() {
+            api('type=stb&action=set_aspect&aspect=' + formaActual, function() {}, true);
+            api('type=stb&action=log&diag=' + encodeURIComponent('forma de imagen elegida ' + formaActual), function() {});
+        }, 3000);
     }
 
     function accesoConfiguracion(k) {
@@ -7306,6 +7332,7 @@
         // (menos el volumen): por debajo esta la tele.
         if (videoAyuda && videoAyuda.deco && k !== 107 && k !== 109) { teclaVideoAyudaDeco(k); return false; }
         if ((k === 71 && e.altKey) || (k === 122 && isFullscreen)) { cambiarAudio(); return false; }
+        if (k === 117 && conModulo('forma_mando')) { cambiarForma(); return false; }
         if (videoAyuda && document.getElementById("ayuda-video").style.display === "block" &&
                 k !== 107 && k !== 109) { teclaVideoAyuda(k); return false; }
         if (pregunta && k !== 107 && k !== 109) { teclaPregunta(k, e); return false; }

@@ -317,6 +317,8 @@ def handle_stb(request, action):
         return handle_log(request)
     elif action in ('set_volume', 'get_volume'):
         return handle_volumen(request, action)
+    elif action == 'set_aspect':
+        return handle_forma(request)
 
     return stalker_response({'error': 'Unknown action'})
 
@@ -342,6 +344,26 @@ def handle_volumen(request, action):
             type(device).objects.filter(pk=device.pk).update(volume=vol)
         return stalker_response({'volume': vol})
     return stalker_response({'volume': cache.get(clave), 'aspect': device.aspecto})
+
+
+def handle_forma(request):
+    """
+    La forma de la imagen que el cliente elige con la tecla del marco del
+    mando (117, como en Ministra). Se guarda en Device.aspecto y el portal la
+    pone al arrancar (get_volume la devuelve).
+    """
+    device = get_device_from_request(request)
+    if not device:
+        return stalker_response({'aspect': None})
+    try:
+        forma = int(request.GET.get('aspect', ''))
+    except ValueError:
+        return stalker_response({'error': 'aspect'})
+    if forma not in (0, 16, 32, 48, 64, 80):
+        return stalker_response({'error': 'aspect'})
+    if device.aspecto != forma:
+        type(device).objects.filter(pk=device.pk).update(aspecto=forma)
+    return stalker_response({'aspect': forma})
 
 
 def handle_log(request):
@@ -721,6 +743,13 @@ def handle_get_modules(request):
         ozap = []
     if device and (device.mac_address in ozap or device.model in ozap or 'todos' in ozap):
         modulos.append('osd_zapping')
+    # La tecla del marco del mando (117) cambia la forma de la imagen (a prueba, 01/12/2026).
+    try:
+        fmando = cache.get('forma_mando') or []
+    except Exception:
+        fmando = []
+    if device and (device.mac_address in fmando or device.model in fmando or 'todos' in fmando):
+        modulos.append('forma_mando')
     # Vista previa mas pequeña y letra mas grande en la informacion del canal
     # (debajo del video y a pantalla completa), para gente mayor que no la
     # leia (a prueba en la oficina, 30/11/2026).
