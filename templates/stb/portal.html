@@ -1574,7 +1574,10 @@
     // Lo que la cuenta no acierta: la letra encoge menos que el ancho (si no,
     // no se leeria), asi que una caja de ancho fijo con un rotulo dentro se
     // queda corta. Aqui van esas cajas, una a una, segun se vayan viendo.
-    var SD_RETOQUES = '#preview-cap .e.despues .lbl{width:68px}#preview-cap .e.despues .hh{width:44px}';
+    // Con letra_grande la letra de "Despues" no encoge igual que los anchos y
+    // se montaba con la hora (medido en 720x576: "Despues" 90 px, "14:55" 51 px).
+    var SD_RETOQUES = '#preview-cap .e.despues .lbl{width:68px}#preview-cap .e.despues .hh{width:44px}' +
+        '.letra-grande #preview-cap .e.despues .lbl{width:98px}.letra-grande #preview-cap .e.despues .hh{width:60px}';
 
     // La app de Android TV dibuja a 1920x1080 y le tocaba el diseño de 1920,
     // distinto del de los decos (que dibujan a 1280). Para que se vea igual que
