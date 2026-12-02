@@ -6678,6 +6678,25 @@
         }
         html += '</div>';
         cap.innerHTML = html;
+        ajustarCap(cap);
+    }
+
+    // Si lo de debajo de la miniatura no cabe en la pantalla (un nombre largo,
+    // la letra grande), se quitan lineas de "Despues" desde la ultima: antes se
+    // perdia por abajo "Puedes ver lo emitido..." (DKiss, 02/12/2026).
+    function ajustarCap(cap) {
+        try {
+            var txt = cap.querySelector('.txt');
+            if (!txt) return;
+            var lienzoEl = document.getElementById('lienzo');
+            var alto = (lienzoEl || document.documentElement).clientHeight || 720;
+            var tope = alto * 0.97;
+            var despues = txt.querySelectorAll('.e.despues');
+            for (var i = despues.length - 1; i > 0; i--) {
+                if (cap.offsetTop + txt.offsetTop + txt.offsetHeight <= tope) break;
+                despues[i].parentNode.removeChild(despues[i]);
+            }
+        } catch (err) {}
     }
 
     function osdFor(ch, sinCartel) {
@@ -8358,12 +8377,17 @@
         .letra-grande .lista-canales .epg .t { font-size: 22px; }
         .letra-grande .lista-canales .hd, .letra-grande .lista-canales .rec,
         .letra-grande .lista-canales .live, .letra-grande .lista-canales .st { font-size: 16px; }
-        .letra-grande #preview-cap .t { font-size: 57px; }
-        .letra-grande #preview-cap .e { font-size: 36px; margin-top: 10px; }
-        .letra-grande #preview-cap .e.despues { font-size: 32px; margin-top: 6px; color: #d9dcde; }
+        /* Un poco menos que al principio, como la barra a pantalla completa, y el
+           programa en una linea ("..." si no cabe): en DKiss iba en dos y empujaba
+           lo de abajo fuera de la pantalla (02/12/2026; ver ajustarCap). */
+        .letra-grande #preview-cap .t { font-size: 51px; }
+        .letra-grande #preview-cap .e { font-size: 33px; margin-top: 10px; }
+        .letra-grande #preview-cap .txt:not(.pq-cap) > .e:not(.despues):not(.acciones) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .letra-grande #preview-cap .e.despues { font-size: 30px; margin-top: 6px; color: #d9dcde; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .letra-grande #preview-cap .e.despues .lbl { width: 150px; }
         .letra-grande #preview-cap .e.despues .hh { width: 105px; }
-        .letra-grande #preview-cap .e.acciones { font-size: 27px; margin-top: 12px; }
+        .letra-grande #preview-cap .e.acciones { font-size: 26px; margin-top: 12px; }
+        .letra-grande #reloj:not(.rj) { font-size: 42px; }
         .letra-grande .epg { font-size: 21px; color: #d3d7d9; }
         .letra-grande .epg .t { font-size: 20px; color: #b9bec1; }
         .letra-grande .cartel { height: 180px; max-width: 300px; }
@@ -9230,12 +9254,13 @@
             .letra-grande .lista-canales .epg .t { font-size: 15px; }
             .letra-grande .lista-canales .hd, .letra-grande .lista-canales .rec,
             .letra-grande .lista-canales .live, .letra-grande .lista-canales .st { font-size: 11px; }
-            .letra-grande #preview-cap .t { font-size: 38px; }
-            .letra-grande #preview-cap .e { font-size: 24px; margin-top: 7px; }
-            .letra-grande #preview-cap .e.despues { font-size: 21px; margin-top: 4px; color: #d9dcde; }
+            .letra-grande #preview-cap .t { font-size: 34px; }
+            .letra-grande #preview-cap .e { font-size: 22px; margin-top: 7px; }
+            .letra-grande #preview-cap .e.despues { font-size: 20px; margin-top: 4px; color: #d9dcde; }
             .letra-grande #preview-cap .e.despues .lbl { width: 100px; }
             .letra-grande #preview-cap .e.despues .hh { width: 70px; }
-            .letra-grande #preview-cap .e.acciones { font-size: 18px; margin-top: 8px; }
+            .letra-grande #preview-cap .e.acciones { font-size: 17px; margin-top: 8px; }
+            .letra-grande #reloj:not(.rj) { font-size: 28px; }
             .letra-grande .epg { font-size: 14px; color: #d3d7d9; }
             .letra-grande .epg .t { font-size: 13px; color: #b9bec1; }
             .letra-grande .cartel { height: 120px; max-width: 200px; }
