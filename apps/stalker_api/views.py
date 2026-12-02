@@ -343,7 +343,15 @@ def handle_volumen(request, action):
         if device.volume != vol:
             type(device).objects.filter(pk=device.pk).update(volume=vol)
         return stalker_response({'volume': vol})
-    return stalker_response({'volume': cache.get(clave), 'aspect': device.aspecto})
+    # Forma de la imagen automatica con salida 576i/480i por HDMI (a prueba,
+    # 02/12/2026): se dice aqui y no como modulo porque get_volume se pide
+    # antes de que lleguen los modulos.
+    try:
+        fauto = cache.get('forma_auto') or []
+    except Exception:
+        fauto = []
+    auto = device.mac_address in fauto or device.model in fauto or 'todos' in fauto
+    return stalker_response({'volume': cache.get(clave), 'aspect': device.aspecto, 'aspect_auto': auto})
 
 
 def handle_forma(request):

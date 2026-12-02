@@ -6914,6 +6914,16 @@
                 var ajuste = '';
                 try { ajuste = String(JSON.parse(stbAPI.GetEnv('{"varList":["tvsystem"]}')).result.tvsystem || ''); } catch (err) {}
                 if (isNaN(forma) && stbAPI && (/(576|480)p/i.test(modoSalida()) || /(576|480)p/i.test(ajuste))) forma = 0;
+                // Y con 576i/480i por HDMI en un MAG52x/54x, que solo tienen
+                // HDMI: la tele es plana seguro. El estado del HDMI (2 =
+                // conectado) solo se mira en esos: los 256/322 dicen 0 o 1
+                // aunque esten dando 1080p (datos del 01-02/12/2026).
+                if (isNaN(forma) && stbAPI && js && js.aspect_auto && /^MAG5[24]/i.test(modeloStb) &&
+                        /^(576|480)i/i.test(modoSalida())) {
+                    var hdmi = -1;
+                    try { hdmi = stbAPI.GetHDMIConnectionState ? stbAPI.GetHDMIConnectionState() : -1; } catch (err) {}
+                    if (Number(hdmi) === 2) forma = 0;
+                }
                 if (stbAPI && stbAPI.SetAspect && !isNaN(forma) && [0, 16, 32, 48, 64, 80].indexOf(forma) >= 0) {
                     stbAPI.SetAspect(forma);
                     formaActual = forma;
