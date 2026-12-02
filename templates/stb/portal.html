@@ -5712,7 +5712,10 @@
         graficosDelante();
         var ch = channels[currentChannel];
         var h = '<div class="panel">';
-        h += '<div class="header"><div class="logo">' + LOGO + '</div>';
+        // Con el boton del videoclub y el contador a la vez la cabecera va
+        // llena: con letra_grande no cabia el logo (ver .header.llena).
+        var llena = botonSemana() && (favOnly || genreFilter || soloRadio);
+        h += '<div class="header' + (llena ? ' llena' : '') + '"><div class="logo">' + LOGO + '</div>';
         var etiqueta = channels.length + ' canales';
         if (soloRadio) etiqueta = (favOnly ? 'Radio favoritas: ' : 'Radio: ') + channels.length;
         else if (favOnly) etiqueta = 'Favoritos: ' + channels.length;
@@ -6457,7 +6460,7 @@
         h += '<div class="counter">' + (cuotaGrabaciones
             ? esc(horasYMinutos(cuotaGrabaciones.usado) + ' de ' + horasYMinutos(cuotaGrabaciones.total))
             : recordings.length) + '</div></div>';
-        h += '<div class="list">';
+        h += '<div class="list lista-grab">';
         if (error) {
             h += '<div style="color:#9da3a6;padding:20px;">' + esc(error) + '</div>';
         } else if (recordings.length === 0) {
@@ -8412,6 +8415,12 @@
         /* Con la letra mayor el boton verde no cabia en los 56 px y se cortaba por abajo. */
         .letra-grande .sem-tabs { height: 66px; margin-bottom: 12px; }
         .letra-grande .sem-tabs .sem-logo img { height: 48px; }
+        /* Radio, favoritos o categoria con el boton amarillo del videoclub: el
+           logo se quita, que si no el boton y el contador se le montaban. */
+        .letra-grande .header.llena .logo { display: none; }
+        /* Mis grabaciones: el detalle (canal, dia, hasta cuando se guarda) mas
+           grande y en dos lineas en vez de cortado. */
+        .letra-grande .lista-grab .epg { font-size: 25px; white-space: normal; line-height: 32px; max-height: 64px; }
         /* Y mas juntas: con la letra mayor la ultima (Noticias y deportes) se metia debajo del reloj. */
         .letra-grande .sem-tabs span { padding-left: 10px; padding-right: 10px; margin-right: 3px; }
         .letra-grande .sem-kicker { font-size: 21px; }
@@ -9254,6 +9263,7 @@
             .letra-grande .sem-tabs span { font-size: 19px; }
             .letra-grande .sem-tabs { height: 44px; margin-bottom: 8px; }
             .letra-grande .sem-tabs .sem-logo img { height: 32px; }
+            .letra-grande .lista-grab .epg { font-size: 17px; white-space: normal; line-height: 21px; max-height: 42px; }
             .letra-grande .sem-tabs span { padding-left: 7px; padding-right: 7px; margin-right: 2px; }
             .letra-grande .sem-kicker { font-size: 14px; }
             .letra-grande .sem-titulo { font-size: 33px; line-height: 41px; max-height: 83px; }
