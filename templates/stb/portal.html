@@ -3811,6 +3811,24 @@
         }
         h += '</div>';
         document.getElementById("content").innerHTML = h;
+        ajustarDescrRejilla();
+    }
+
+    // Con un titulo de dos lineas ("La hora de La 1: ...") la descripcion se
+    // metia en las pistas de abajo (OK Opciones, Horas, Canales): se le quitan
+    // lineas hasta que quepa y, si no cabe ninguna, se quita.
+    function ajustarDescrRejilla() {
+        try {
+            var info = document.querySelector('#rejilla .rj-info');
+            var d = info && info.querySelector('.rj-descr'), p = info && info.querySelector('.rj-pistas');
+            if (!d || !p) return;
+            var lh = parseFloat(window.getComputedStyle(d).lineHeight) || 0;
+            var sobra = d.offsetTop + d.offsetHeight - (p.offsetTop - 4);
+            if (sobra <= 0 || !lh) return;
+            var lineas = Math.floor((d.offsetHeight - sobra) / lh);
+            if (lineas < 1) d.style.display = 'none';
+            else d.style.maxHeight = (lineas * lh) + 'px';
+        } catch (err) {}
     }
 
     // Se mueve la hora elegida y la ventana la sigue, de media en media hora.
