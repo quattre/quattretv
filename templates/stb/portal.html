@@ -1207,8 +1207,9 @@
     // Con 'letra_grande' el video encoge y deja sitio a la informacion del
     // canal con letra mas grande. Las mismas proporciones que .letra-grande
     // en el CSS (#preview, #preview-cap y .tapa).
-    // Pegado a la derecha, donde acababa el grande (95,2 %), para no dejar hueco.
-    var HUECO_LETRA_GRANDE = { x: 0.450, y: 0.111, ancho: 0.470, alto: 0.470 };
+    // Centrado entre la informacion y el reloj: la tele recorta los bordes
+    // (sobrebarrido) y centrado con el borde de la pantalla se veia a la derecha.
+    var HUECO_LETRA_GRANDE = { x: 0.435, y: 0.111, ancho: 0.470, alto: 0.470 };
 
     // Rejilla del plano de video del deco. No es la resolucion del televisor:
     // es la que declaramos en init() con SetViewport, y el propio deco se
@@ -8365,11 +8366,11 @@
            de 1280 con las mismas reglas: si falta alguna alli, en el deco
            mandaria el valor de 1920. */
         /* Centrado entre la lista y el borde derecho (02/12/2026; antes pegado a la derecha, en 925). */
-        .letra-grande #preview { left: 864px; width: 902px; height: 508px; }
+        .letra-grande #preview { left: 835px; width: 902px; height: 508px; }
         .letra-grande #preview-cap { top: 668px; }
         .letra-grande .tapa.b { top: 58.1%; height: 41.9%; background-position: 0 -628px; }
-        .letra-grande .tapa.i { width: 45%; height: 47%; }
-        .letra-grande .tapa.d { left: 92%; width: 8%; height: 47%; background-position: -1766px -120px; }
+        .letra-grande .tapa.i { width: 43.5%; height: 47%; }
+        .letra-grande .tapa.d { left: 90.5%; width: 9.5%; height: 47%; background-position: -1738px -120px; }
         .letra-grande .lista-canales .item { padding: 13px 20px 12px; }
         .letra-grande .lista-canales .num { font-size: 45px; width: 84px; }
         .letra-grande .lista-canales .name { font-size: 36px; }
@@ -9242,11 +9243,11 @@
             .pinbox { font-size: 37px; letter-spacing: 8px; padding: 15px 21px; min-width: 187px; }
 
             /* Letra grande: las mismas reglas que en 1920 (ver arriba). */
-            .letra-grande #preview { left: 576px; width: 602px; height: 338px; }
+            .letra-grande #preview { left: 557px; width: 602px; height: 338px; }
             .letra-grande #preview-cap { top: 446px; }
             .letra-grande .tapa.b { top: 58.1%; height: 41.9%; background-position: 0 -418px; }
-            .letra-grande .tapa.i { width: 45%; height: 47%; }
-            .letra-grande .tapa.d { left: 92%; width: 8%; height: 47%; background-position: -1178px -80px; }
+            .letra-grande .tapa.i { width: 43.5%; height: 47%; }
+            .letra-grande .tapa.d { left: 90.5%; width: 9.5%; height: 47%; background-position: -1158px -80px; }
             .letra-grande .lista-canales .item { padding: 8px 13px 7px; }
             .letra-grande .lista-canales .num { font-size: 30px; width: 56px; }
             .letra-grande .lista-canales .name { font-size: 24px; }
