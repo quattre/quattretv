@@ -758,6 +758,14 @@ def handle_get_modules(request):
         fmando = []
     if device and (device.mac_address in fmando or device.model in fmando or 'todos' in fmando):
         modulos.append('forma_mando')
+    # Audio en español en las grabaciones cuyo fichero no dice el idioma de
+    # las pistas (a prueba en la oficina, 02/12/2026; ver pistas.py).
+    try:
+        agr = cache.get('audio_grabacion') or []
+    except Exception:
+        agr = []
+    if device and (device.mac_address in agr or device.model in agr or 'todos' in agr):
+        modulos.append('audio_grabacion')
     # Vista previa mas pequeña y letra mas grande en la informacion del canal
     # (debajo del video y a pantalla completa), para gente mayor que no la
     # leia (a prueba en la oficina, 30/11/2026).
@@ -2722,7 +2730,18 @@ def handle_pvr_link(request):
     if not url:
         return stalker_response({'error': 'Grabación sin fichero'})
 
-    return stalker_response({'cmd': url})
+    respuesta = {'cmd': url}
+    # La señal de los grabadores no dice el idioma de cada pista y el deco
+    # ponia la primera (ingles en National Geographic): va el orden de idiomas
+    # del directo para que el portal elija el español (ver pistas.py).
+    try:
+        agr = cache.get('audio_grabacion') or []
+    except Exception:
+        agr = []
+    if device.mac_address in agr or device.model in agr or 'todos' in agr:
+        from .pistas import idiomas_audio
+        respuesta['audio'] = idiomas_audio(recording.channel)
+    return stalker_response(respuesta)
 
 
 # ============== Other Handlers ==============

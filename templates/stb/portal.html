@@ -465,6 +465,7 @@
             api("type=pvr&action=create_link&cmd=" + d.recId, function(js) {
                 if (!js || !js.cmd) { fallo(); return; }
                 d.base = d.inicio;
+                if (js.audio) d.audio = js.audio;
                 reproducirPantallaCompleta(js.cmd, 'Grabacion', d.titulo, d);
                 var salto = (d.pos || d.inicio) - d.inicio;
                 if (salto > 10) setTimeout(function() {
@@ -6550,7 +6551,8 @@
                     etiqueta: 'GRABACION', canal: r.ch_name, titulo: r.name,
                     descr: r.descr, cuando: cuandoFue(r.start_ts, r.end_ts),
                     tipo: 'grabacion', inicio: desde, base: desde, recId: r.id,
-                    fin: desde + (r.length || Math.max(60, r.end_ts - desde))
+                    fin: desde + (r.length || Math.max(60, r.end_ts - desde)),
+                    audio: js.audio || null
                 });
             } else {
                 toast((js && js.error) ? js.error : 'No se pudo reproducir');
@@ -7029,6 +7031,26 @@
         informarAudio('cambio');
         var lang = String((l[i].lang && l[i].lang[0]) || '').toLowerCase();
         toast('Audio ' + (i + 1) + ' de ' + l.length + ': ' + (IDIOMAS[lang] || lang || 'sin nombre'));
+    }
+
+    // Las grabaciones vienen de la señal de los grabadores, que no dice el
+    // idioma de cada pista, y el deco pone la primera: en National Geographic
+    // es el ingles. El servidor manda el orden de idiomas del directo (mismas
+    // pistas, en el mismo orden; ver pistas.py) y aqui se pone la española,
+    // solo si el fichero no dice nada y tiene las mismas pistas que el directo.
+    function audioGrabacion(d, intento) {
+        if (diferido !== d || !d.audio || !d.audio.length) return;
+        if (!stbAPI || !stbAPI.GetAudioPIDs || !stbAPI.SetAudioPID) return;
+        var l = [], i, quiero = -1;
+        try { l = pistasAudio(); } catch (err) {}
+        if (!l.length && intento < 3) { setTimeout(function() { audioGrabacion(d, intento + 1); }, 1500); return; }
+        if (l.length < 2 || l.length !== d.audio.length) return;
+        for (i = 0; i < l.length; i++) if (l[i].lang && l[i].lang[0]) return;
+        for (i = 0; i < d.audio.length; i++) if (d.audio[i] === 'spa' || d.audio[i] === 'esp') { quiero = i; break; }
+        if (quiero <= 0) return;
+        try { if (stbAPI.GetAudioPID() !== l[quiero].pid) stbAPI.SetAudioPID(l[quiero].pid); } catch (err) {}
+        api('type=stb&action=log&diag=' + encodeURIComponent('audio grabacion ' + (d.canal || '') +
+            ' pista ' + (quiero + 1) + ' de ' + l.length + ' (' + d.audio.join(',') + ')'), function() {});
     }
 
     // La tecla del marco del mando (117) cambia la forma de la imagen, como en
@@ -7886,6 +7908,10 @@
             api('type=stb&action=log&diag=' + encodeURIComponent('repro evento ' + ev + ' ' +
                 (new Date().getTime() - inicioStb) + ' ms ' + (canalStb.name || canalStb.id) +
                 ' [' + (prefijoStb || 'nada').trim() + ']'), function() {});
+        }
+        if (ev === '4' && diferido && diferido.tipo === 'grabacion' && diferido.audio) {
+            var dAudio = diferido;
+            setTimeout(function() { audioGrabacion(dAudio, 1); }, 1500);
         }
         if (String(evento) === '4' && !arrancoStb) {       // empezo a reproducir
             arrancoStb = true;
