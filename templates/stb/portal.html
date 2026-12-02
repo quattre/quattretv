@@ -5713,7 +5713,7 @@
         var ch = channels[currentChannel];
         var h = '<div class="panel">';
         // Con el boton del videoclub y el contador a la vez la cabecera va
-        // llena: con letra_grande no cabia el logo (ver .header.llena).
+        // llena: con letra_grande no cabia todo y se quita el contador (ver .header.llena).
         var llena = botonSemana() && (favOnly || genreFilter || soloRadio);
         h += '<div class="header' + (llena ? ' llena' : '') + '"><div class="logo">' + LOGO + '</div>';
         var etiqueta = channels.length + ' canales';
@@ -8415,9 +8415,10 @@
         /* Con la letra mayor el boton verde no cabia en los 56 px y se cortaba por abajo. */
         .letra-grande .sem-tabs { height: 66px; margin-bottom: 12px; }
         .letra-grande .sem-tabs .sem-logo img { height: 48px; }
-        /* Radio, favoritos o categoria con el boton amarillo del videoclub: el
-           logo se quita, que si no el boton y el contador se le montaban. */
-        .letra-grande .header.llena .logo { display: none; }
+        /* Radio, favoritos o categoria con el boton amarillo del videoclub: no
+           cabian los tres y se montaban. El logo tiene que estar siempre: se
+           quita el contador ("Radio: 16"). */
+        .letra-grande .header.llena .counter { display: none; }
         /* Mis grabaciones: el detalle (canal, dia, hasta cuando se guarda) mas
            grande y en dos lineas en vez de cortado. */
         .letra-grande .lista-grab .epg { font-size: 25px; white-space: normal; line-height: 32px; max-height: 64px; }
