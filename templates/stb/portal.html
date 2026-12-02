@@ -1208,7 +1208,7 @@
     // canal con letra mas grande. Las mismas proporciones que .letra-grande
     // en el CSS (#preview, #preview-cap y .tapa).
     // Pegado a la derecha, donde acababa el grande (95,2 %), para no dejar hueco.
-    var HUECO_LETRA_GRANDE = { x: 0.482, y: 0.111, ancho: 0.470, alto: 0.470 };
+    var HUECO_LETRA_GRANDE = { x: 0.450, y: 0.111, ancho: 0.470, alto: 0.470 };
 
     // Rejilla del plano de video del deco. No es la resolucion del televisor:
     // es la que declaramos en init() con SetViewport, y el propio deco se
@@ -8342,11 +8342,12 @@
            pantalla completa, crece. Todo lo de aqui esta repetido en el bloque
            de 1280 con las mismas reglas: si falta alguna alli, en el deco
            mandaria el valor de 1920. */
-        .letra-grande #preview { left: 925px; width: 902px; height: 508px; }
+        /* Centrado entre la lista y el borde derecho (02/12/2026; antes pegado a la derecha, en 925). */
+        .letra-grande #preview { left: 864px; width: 902px; height: 508px; }
         .letra-grande #preview-cap { top: 668px; }
         .letra-grande .tapa.b { top: 58.1%; height: 41.9%; background-position: 0 -628px; }
-        .letra-grande .tapa.i { width: 48.2%; height: 47%; }
-        .letra-grande .tapa.d { height: 47%; }
+        .letra-grande .tapa.i { width: 45%; height: 47%; }
+        .letra-grande .tapa.d { left: 92%; width: 8%; height: 47%; background-position: -1766px -120px; }
         .letra-grande .lista-canales .item { padding: 13px 20px 12px; }
         .letra-grande .lista-canales .num { font-size: 45px; width: 84px; }
         .letra-grande .lista-canales .name { font-size: 36px; }
@@ -8363,16 +8364,16 @@
         .letra-grande .epg { font-size: 21px; color: #d3d7d9; }
         .letra-grande .epg .t { font-size: 20px; color: #b9bec1; }
         .letra-grande .cartel { height: 180px; max-width: 300px; }
-        .letra-grande .osd-num { font-size: 72px; }
-        .letra-grande .osd-ch { font-size: 46px; }
+        .letra-grande .osd-num { font-size: 84px; }
+        .letra-grande .osd-ch { font-size: 57px; }
         .letra-grande .osd-ch .hd, .letra-grande .osd-ch .st, .letra-grande .osd-ch .rec,
         .letra-grande .osd-ch .live { font-size: 18px; }
-        .letra-grande .osd-prog { font-size: 34px; margin-top: 10px; }
-        .letra-grande .osd-epg { font-size: 28px; margin-top: 8px; color: #c3c8ca; }
-        .letra-grande .osd-descr { font-size: 26px; line-height: 34px; max-height: 68px; }
-        .letra-grande .osd-salto { font-size: 28px; }
-        .letra-grande .osd-reloj { font-size: 52px; }
-        .letra-grande .osd-pistas { font-size: 26px; }
+        .letra-grande .osd-prog { font-size: 39px; margin-top: 10px; }
+        .letra-grande .osd-epg { font-size: 32px; margin-top: 8px; color: #c3c8ca; }
+        .letra-grande .osd-descr { font-size: 30px; line-height: 40px; max-height: 80px; }
+        .letra-grande .osd-salto { font-size: 32px; }
+        .letra-grande .osd-reloj { font-size: 60px; }
+        .letra-grande .osd-pistas { font-size: 28px; }
         .letra-grande .osd-cartel { height: 144px; max-width: 256px; }
         /* La barra del menu de la izquierda, tambien con letra e iconos mas
            grandes (02/12/2026). Empieza mas arriba para que quepan las 8. */
@@ -9214,11 +9215,11 @@
             .pinbox { font-size: 37px; letter-spacing: 8px; padding: 15px 21px; min-width: 187px; }
 
             /* Letra grande: las mismas reglas que en 1920 (ver arriba). */
-            .letra-grande #preview { left: 617px; width: 602px; height: 338px; }
+            .letra-grande #preview { left: 576px; width: 602px; height: 338px; }
             .letra-grande #preview-cap { top: 446px; }
             .letra-grande .tapa.b { top: 58.1%; height: 41.9%; background-position: 0 -418px; }
-            .letra-grande .tapa.i { width: 48.2%; height: 47%; }
-            .letra-grande .tapa.d { height: 47%; }
+            .letra-grande .tapa.i { width: 45%; height: 47%; }
+            .letra-grande .tapa.d { left: 92%; width: 8%; height: 47%; background-position: -1178px -80px; }
             .letra-grande .lista-canales .item { padding: 8px 13px 7px; }
             .letra-grande .lista-canales .num { font-size: 30px; width: 56px; }
             .letra-grande .lista-canales .name { font-size: 24px; }
@@ -9235,16 +9236,16 @@
             .letra-grande .epg { font-size: 14px; color: #d3d7d9; }
             .letra-grande .epg .t { font-size: 13px; color: #b9bec1; }
             .letra-grande .cartel { height: 120px; max-width: 200px; }
-            .letra-grande .osd-num { font-size: 48px; }
-            .letra-grande .osd-ch { font-size: 30px; }
+            .letra-grande .osd-num { font-size: 56px; }
+            .letra-grande .osd-ch { font-size: 38px; }
             .letra-grande .osd-ch .hd, .letra-grande .osd-ch .st, .letra-grande .osd-ch .rec,
             .letra-grande .osd-ch .live { font-size: 12px; }
-            .letra-grande .osd-prog { font-size: 23px; margin-top: 6px; }
-            .letra-grande .osd-epg { font-size: 19px; margin-top: 5px; color: #c3c8ca; }
-            .letra-grande .osd-descr { font-size: 17px; line-height: 23px; max-height: 46px; }
-            .letra-grande .osd-salto { font-size: 19px; }
-            .letra-grande .osd-reloj { font-size: 35px; }
-            .letra-grande .osd-pistas { font-size: 17px; }
+            .letra-grande .osd-prog { font-size: 26px; margin-top: 6px; }
+            .letra-grande .osd-epg { font-size: 21px; margin-top: 5px; color: #c3c8ca; }
+            .letra-grande .osd-descr { font-size: 20px; line-height: 27px; max-height: 54px; }
+            .letra-grande .osd-salto { font-size: 21px; }
+            .letra-grande .osd-reloj { font-size: 40px; }
+            .letra-grande .osd-pistas { font-size: 19px; }
             .letra-grande .osd-cartel { height: 96px; max-width: 171px; }
             .letra-grande #rail { padding-top: 107px; }
             .letra-grande #rail.abierto { width: 453px; }
