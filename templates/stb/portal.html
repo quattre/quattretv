@@ -2058,16 +2058,15 @@
         inicioStb = new Date().getTime();
         eventosStb = {};
         prefijoStb = '';
-        // El directo con el reproductor ffmpeg del deco, como lo mandaba Ministra
-        // ("ffmpeg http://..." en todos sus canales). Sin prefijo el MAG usa su
-        // reproductor HLS propio, y el de la 2.20.12 del MAG540 (nuestra 213) se
-        // va quedando atras del directo hasta pedir un trozo ya borrado: negro
-        // cada 4-6 minutos (03/12/2026, visto en el registro de los CDN). Manda
-        // sobre la prueba de reproductores del 420 y el 322.
+        // Sin prefijo: el reproductor HLS propio del deco, en todos los MAG
+        // (03/12/2026, Sergio: "si mejor el nativo"). Ministra mandaba
+        // "ffmpeg http://..."; medido ese dia, los dos arrancan igual y cortan
+        // parecido. Los negros del MAG540 eran de su firmware 213 (2.20.12) con
+        // PTS por encima de 2^32, con cualquiera de los dos; se arreglan con la 214.
+        // Se quita tambien la prueba de alternar reproductores del 420 y el 322.
+        // El modulo reproductor_ffmpeg queda para ponerlo a un deco concreto.
         if (ch.id && conModulo('reproductor_ffmpeg') && !/^\w+ /.test(ch.cmd))
             prefijoStb = 'ffmpeg ';
-        else if (ch.id && /MAG(420|322)/.test(modeloStb) && !/^\w+ /.test(ch.cmd))
-            prefijoStb = PREFIJOS_PRUEBA[vueltaPrefijo++ % PREFIJOS_PRUEBA.length];
         cuentaCarga.canales++;
         var antesPlay = new Date().getTime();
         try { if (intento) stbAPI.Stop(); stbAPI.Play(prefijoStb + ch.cmd); } catch(err) {}
