@@ -452,5 +452,16 @@ def recoger(device, cargado=None):
         return None
     if (general and cargado and device.device_type in TIPOS_RECARGA_GENERAL
             and int(cargado) < int(general)):
+        # Una sola vez por cada recarga general. "cargado" es la hora del reloj
+        # del deco, y un MAG256 con el reloj en 1970 (sin hora de internet) la
+        # tenia siempre por detras: recargaba cada minuto, todo el dia
+        # (00:1A:79:50:48:AD, 03/12/2026).
+        clave = f'evento:general:{device.id}'
+        try:
+            if cache.get(clave) == int(general):
+                return None
+            cache.set(clave, int(general), CADUCA * 7)
+        except Exception:
+            return None
         return 'recargar'
     return None
