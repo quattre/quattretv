@@ -758,6 +758,14 @@ def handle_get_modules(request):
         fmando = []
     if device and (device.mac_address in fmando or device.model in fmando or 'todos' in fmando):
         modulos.append('forma_mando')
+    # El directo con el reproductor ffmpeg del deco, como Ministra (a prueba,
+    # 03/12/2026): el HLS propio de la 2.20.12 del MAG540 se queda atras.
+    try:
+        rff = cache.get('reproductor_ffmpeg') or []
+    except Exception:
+        rff = []
+    if device and (device.mac_address in rff or device.model in rff or 'todos' in rff):
+        modulos.append('reproductor_ffmpeg')
     # Audio en español en las grabaciones cuyo fichero no dice el idioma de
     # las pistas (a prueba en la oficina, 02/12/2026; ver pistas.py).
     try:

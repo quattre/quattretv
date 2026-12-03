@@ -2036,6 +2036,13 @@
         prefijoStb = '';
         if (ch.id && /MAG(420|322)/.test(modeloStb) && !/^\w+ /.test(ch.cmd))
             prefijoStb = PREFIJOS_PRUEBA[vueltaPrefijo++ % PREFIJOS_PRUEBA.length];
+        // El directo con el reproductor ffmpeg del deco, como lo mandaba Ministra
+        // ("ffmpeg http://..." en todos sus canales). Sin prefijo el MAG usa su
+        // reproductor HLS propio, y el de la 2.20.12 del MAG540 (nuestra 213) se
+        // va quedando atras del directo hasta pedir un trozo ya borrado: negro
+        // cada 4-6 minutos (03/12/2026, visto en el registro de los CDN).
+        else if (ch.id && conModulo('reproductor_ffmpeg') && !/^\w+ /.test(ch.cmd))
+            prefijoStb = 'ffmpeg ';
         cuentaCarga.canales++;
         var antesPlay = new Date().getTime();
         try { if (intento) stbAPI.Stop(); stbAPI.Play(prefijoStb + ch.cmd); } catch(err) {}
