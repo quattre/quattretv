@@ -197,6 +197,9 @@
 
     function seCayoLaRed() {
         if (!hayRed) return;      // ya estabamos avisando
+        // Grabando un firmware el deco va muy cargado y alguna peticion tarda:
+        // el cartel de "sin conexion" tapaba el aviso de no tocar (03/12/2026).
+        if (firmwareEnCurso) return;
         hayRed = false;
         corteDesde = Date.now();
         corteReposo = enReposo || decoEnReposo();
@@ -696,20 +699,41 @@
         var seg = Math.floor((new Date().getTime() - firmwareDesde) / 1000);
         return 'Lleva ' + Math.floor(seg / 60) + ':' + (seg % 60 < 10 ? '0' : '') + (seg % 60);
     }
-    function avisoFirmware(texto, acabado) {
+    // Mientras dura, pantalla entera en negro con el aviso en rojo y grande, y
+    // el porcentaje con su barra. Con el recuadro de mensajes de siempre no se
+    // veia el porcentaje y en la oficina lo apagaron a mitad creyendo que se
+    // habia quedado sin conexion (03/12/2026; antes se veia la ventana de
+    // Infomir, que si lo enseña).
+    var fwPintada = false;
+    function avisoFirmware(texto, acabado, pct) {
         firmwareEnCurso = !acabado;
+        var p = document.getElementById('fw-pantalla');
         if (acabado) {
             if (firmwareReloj) { clearInterval(firmwareReloj); firmwareReloj = null; }
             firmwareDesde = 0;
+            p.style.display = 'none';
             mostrarMensaje('Actualizando el aparato', texto);
             return;
         }
         if (!firmwareDesde) firmwareDesde = new Date().getTime();
-        mostrarMensaje('Actualizando el aparato', texto,
-            'No toques el mando ni lo desenchufes &nbsp;·&nbsp; <span id="fw-reloj">' + tiempoFirmware() + '</span>');
+        if (mensajeAbierto) cerrarMensaje();
+        var hayPct = typeof pct === 'number' && pct >= 0;
+        document.getElementById('fw-pct').innerHTML = hayPct ? Math.min(pct, 100) + ' %' : '...';
+        document.getElementById('fw-relleno').style.width = (hayPct ? Math.min(pct, 100) : 0) + '%';
+        document.getElementById('fw-texto').innerHTML = esc(texto);
+        document.getElementById('fw-reloj').innerHTML = tiempoFirmware();
+        graficosDelanteInsistiendo();
+        p.style.display = 'block';
+        if (!fwPintada) {
+            fwPintada = true;
+            setTimeout(function() {
+                var r = p.getBoundingClientRect();
+                api('type=stb&action=log&diag=' + encodeURIComponent('firmware pantalla ' + p.style.display + ' ' +
+                    Math.round(r.width) + 'x' + Math.round(r.height)), function() {});
+            }, 500);
+        }
         if (!firmwareReloj) firmwareReloj = setInterval(function() {
-            var r = document.getElementById('fw-reloj');
-            if (r) r.innerHTML = tiempoFirmware();
+            document.getElementById('fw-reloj').innerHTML = tiempoFirmware();
         }, 1000);
     }
     function firmwareRemoto(f) {
@@ -822,10 +846,10 @@
                         return;
                     }
                     if (pct >= 100 && [1, 2, 3, 4, 7, 17, 19, 20, 22, 25, 27].indexOf(st) < 0) {
-                        avisoFirmware('Firmware cargado. Reiniciando...');
+                        avisoFirmware('Firmware cargado. Se esta reiniciando solo.', false, 100);
                         // El aparato se reinicia solo al acabar; si al minuto sigue aqui, lo hacemos nosotros.
                         if (++alCien === 12) { contar('al 100 % sin reiniciarse, reinicio'); try { gSTB.ExecAction('reboot'); } catch (err) {} }
-                    } else if (pct > 0) avisoFirmware('Cargando el firmware nuevo: ' + pct + ' %. Al acabar se reinicia solo.');
+                    } else if (pct > 0) avisoFirmware('Cargando el firmware nuevo. Al acabar se reinicia solo.', false, pct);
                     // El 322 tarda bastante mas que el 420: hasta 20 minutos.
                     if (rondas > 240) { clearInterval(seguir); firmwareEnCurso = false; }
                 }, 5000);
@@ -8838,6 +8862,30 @@
         #sinred .titulo { font-size: 26px; font-weight: 600; margin-bottom: 10px; }
         #sinred .detalle { font-size: 19px; color: #98a3a6; line-height: 1.5; }
 
+        /* Cargando un firmware: pantalla entera, por encima de todo (ver avisoFirmware).
+           Sin transform ni flex: lo tienen que pintar hasta los navegadores viejos. */
+        #fw-pantalla {
+            position: fixed; z-index: 100; display: none;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; color: #fff; text-align: center;
+        }
+        #fw-pantalla .fw-caja { position: absolute; top: 9%; left: 0; right: 0; }
+        #fw-pantalla .fw-icono {
+            width: 170px; height: 170px; line-height: 170px; margin: 0 auto;
+            border-radius: 50%; background: #e3000f; color: #fff;
+            font-family: Arial, sans-serif; font-size: 130px; font-weight: bold;
+        }
+        #fw-pantalla .fw-no { margin-top: 44px; font-size: 76px; font-weight: bold; color: #ff1a1a; line-height: 1.1; }
+        #fw-pantalla .fw-sub { margin-top: 18px; font-size: 40px; color: #fff; }
+        #fw-pantalla .fw-pct { margin-top: 46px; font-size: 140px; font-weight: bold; color: #fff; line-height: 1; }
+        #fw-pantalla .fw-barra {
+            width: 64%; height: 40px; margin: 34px auto 0; overflow: hidden;
+            background: #3a0003; border: 4px solid #ff1a1a; border-radius: 24px;
+        }
+        #fw-pantalla .fw-relleno { width: 0; height: 100%; background: #ff1a1a; }
+        #fw-pantalla .fw-texto { margin-top: 40px; font-size: 34px; color: #d6d6d6; }
+        #fw-pantalla .fw-reloj { margin-top: 12px; font-size: 28px; color: #9a9a9a; }
+
         .pinbox {
             font-family: Poppins, 'Segoe UI', Arial, sans-serif;
             font-size: 56px; letter-spacing: 12px; color: #bff102; font-weight: 600;
@@ -9092,6 +9140,13 @@
         .sem-ep-txt .m { font-size: 19px; color: #98a3a6; margin-top: 8px; }
 
         @media (max-width: 1919px) {
+            #fw-pantalla .fw-icono { width: 114px; height: 114px; line-height: 114px; font-size: 88px; }
+            #fw-pantalla .fw-no { margin-top: 30px; font-size: 51px; }
+            #fw-pantalla .fw-sub { margin-top: 12px; font-size: 27px; }
+            #fw-pantalla .fw-pct { margin-top: 30px; font-size: 94px; }
+            #fw-pantalla .fw-barra { height: 27px; margin-top: 22px; border-width: 3px; border-radius: 16px; }
+            #fw-pantalla .fw-texto { margin-top: 26px; font-size: 23px; }
+            #fw-pantalla .fw-reloj { margin-top: 8px; font-size: 19px; }
             #mensaje { padding: 26px 34px; border-radius: 12px; }
             #mensaje .m-t { font-size: 27px; }
             #mensaje .m-x { font-size: 18px; line-height: 25px; margin-top: 10px; }
@@ -9425,5 +9480,14 @@
         <div class="titulo">Se ha perdido la conexion</div>
         <div class="detalle" id="sinred-detalle">Reintentando...</div>
     </div>
+    <div id="fw-pantalla"><div class="fw-caja">
+        <div class="fw-icono">!</div>
+        <div class="fw-no">NO APAGUES NI DESENCHUFES</div>
+        <div class="fw-sub">Se esta actualizando el aparato</div>
+        <div class="fw-pct" id="fw-pct">...</div>
+        <div class="fw-barra"><div class="fw-relleno" id="fw-relleno"></div></div>
+        <div class="fw-texto" id="fw-texto"></div>
+        <div class="fw-reloj" id="fw-reloj"></div>
+    </div></div>
 </body>
 </html>
