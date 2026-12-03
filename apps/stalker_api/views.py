@@ -777,11 +777,8 @@ def handle_get_modules(request):
     # Vista previa mas pequeña y letra mas grande en la informacion del canal
     # (debajo del video y a pantalla completa), para gente mayor que no la
     # leia (a prueba en la oficina, 30/11/2026).
-    try:
-        lgr = cache.get('letra_grande') or []
-    except Exception:
-        lgr = []
-    if device and (device.mac_address in lgr or device.model in lgr or 'todos' in lgr):
+    # Para todos desde el 02/12/2026 (Sergio): fijo, sin depender de la cache.
+    if device:
         modulos.append('letra_grande')
     # Aviso en el videoclub de que la peli puede empezar mas tarde (a prueba, 26/11/2026).
     try:
@@ -946,7 +943,10 @@ def handle_get_modules(request):
     if device and device.device_type == 'mag':
         for m in ('rail_firma', 'previa_2s', 'zapping_rapido', 'osd_mini',
                   'menu_primero', 'sin_fundido', 'osd_ligera', 'semana_rapida',
-                  'precarga_calma', 'rail_rapido', 'osd_zapping', 'semana_filas', 'semana_cursor'):
+                  'precarga_calma', 'rail_rapido', 'osd_zapping', 'semana_filas', 'semana_cursor',
+                  # 03/12/2026 (Sergio: "a todos los mag da igual el modelo"):
+                  # el directo con el reproductor ffmpeg del deco, como Ministra.
+                  'reproductor_ffmpeg'):
             if m not in modulos:
                 modulos.append(m)
         if device.model in ('MAG322', 'MAG324') and 'tarjetas_img' not in modulos:
@@ -2741,14 +2741,10 @@ def handle_pvr_link(request):
     respuesta = {'cmd': url}
     # La señal de los grabadores no dice el idioma de cada pista y el deco
     # ponia la primera (ingles en National Geographic): va el orden de idiomas
-    # del directo para que el portal elija el español (ver pistas.py).
-    try:
-        agr = cache.get('audio_grabacion') or []
-    except Exception:
-        agr = []
-    if device.mac_address in agr or device.model in agr or 'todos' in agr:
-        from .pistas import idiomas_audio
-        respuesta['audio'] = idiomas_audio(recording.channel)
+    # del directo para que el portal elija el español (ver pistas.py). Para
+    # todos desde el 02/12/2026 (Sergio: "aplicamos a todos").
+    from .pistas import idiomas_audio
+    respuesta['audio'] = idiomas_audio(recording.channel)
     return stalker_response(respuesta)
 
 
