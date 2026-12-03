@@ -712,7 +712,7 @@
             if (firmwareReloj) { clearInterval(firmwareReloj); firmwareReloj = null; }
             firmwareDesde = 0;
             p.style.display = 'none';
-            mostrarMensaje('Actualizando el aparato', texto);
+            mostrarMensaje('Actualizando el equipo', texto);
             return;
         }
         if (!firmwareDesde) firmwareDesde = new Date().getTime();
@@ -819,7 +819,7 @@
                         clearInterval(seguir);
                         // La ventana "Wrong signature" del deco se queda delante y no
                         // deja hacer nada (12/11, el 256): se reinicia para volver a la tele.
-                        avisoFirmware('Este aparato no acepta este firmware (la firma no vale). ' +
+                        avisoFirmware('Este equipo no acepta este firmware (la firma no vale). ' +
                                       'No se ha cambiado nada. Se reinicia en 10 segundos.');
                         contar('firma rechazada, reinicio');
                         setTimeout(function() { try { gSTB.ExecAction('reboot'); } catch (err) {} }, 10000);
@@ -832,7 +832,7 @@
                     if ([1, 2, 3, 4, 22, 25, 27].indexOf(st) >= 0 && pct < 100) {
                         clearInterval(seguir);
                         contar('rechazada estado=' + st);
-                        avisoFirmware('Este aparato no acepta este firmware (' + st + ': ' +
+                        avisoFirmware('Este equipo no acepta este firmware (' + st + ': ' +
                                       (function() { try { return stbUpdate.getStatusStr(); } catch (e) { return ''; } })() +
                                       '). No se ha cambiado nada.', true);
                         return;
@@ -8869,11 +8869,14 @@
             top: 0; left: 0; width: 100%; height: 100%;
             background: #000; color: #fff; text-align: center;
         }
-        #fw-pantalla .fw-caja { position: absolute; top: 9%; left: 0; right: 0; }
+        #fw-pantalla .fw-caja { position: absolute; top: 5%; left: 0; right: 0; }
+        /* El logo, para que se vea que es nuestro y no un virus (Sergio, 03/12/2026). */
+        #fw-pantalla .fw-logo { margin-bottom: 36px; }
+        #fw-pantalla .fw-logo img { height: 64px; width: auto; }
         #fw-pantalla .fw-icono {
-            width: 170px; height: 170px; line-height: 170px; margin: 0 auto;
+            width: 140px; height: 140px; line-height: 140px; margin: 0 auto;
             border-radius: 50%; background: #e3000f; color: #fff;
-            font-family: Arial, sans-serif; font-size: 130px; font-weight: bold;
+            font-family: Arial, sans-serif; font-size: 108px; font-weight: bold;
         }
         #fw-pantalla .fw-no { margin-top: 44px; font-size: 76px; font-weight: bold; color: #ff1a1a; line-height: 1.1; }
         #fw-pantalla .fw-sub { margin-top: 18px; font-size: 40px; color: #fff; }
@@ -9140,7 +9143,9 @@
         .sem-ep-txt .m { font-size: 19px; color: #98a3a6; margin-top: 8px; }
 
         @media (max-width: 1919px) {
-            #fw-pantalla .fw-icono { width: 114px; height: 114px; line-height: 114px; font-size: 88px; }
+            #fw-pantalla .fw-logo { margin-bottom: 24px; }
+            #fw-pantalla .fw-logo img { height: 43px; }
+            #fw-pantalla .fw-icono { width: 94px; height: 94px; line-height: 94px; font-size: 72px; }
             #fw-pantalla .fw-no { margin-top: 30px; font-size: 51px; }
             #fw-pantalla .fw-sub { margin-top: 12px; font-size: 27px; }
             #fw-pantalla .fw-pct { margin-top: 30px; font-size: 94px; }
@@ -9481,9 +9486,10 @@
         <div class="detalle" id="sinred-detalle">Reintentando...</div>
     </div>
     <div id="fw-pantalla"><div class="fw-caja">
+        <div class="fw-logo"><img src="{% static 'stb/quattretv.svg' %}" alt="QuattreTV"></div>
         <div class="fw-icono">!</div>
         <div class="fw-no">NO APAGUES NI DESENCHUFES</div>
-        <div class="fw-sub">Se esta actualizando el aparato</div>
+        <div class="fw-sub">Se esta actualizando el equipo de QuattreTV</div>
         <div class="fw-pct" id="fw-pct">...</div>
         <div class="fw-barra"><div class="fw-relleno" id="fw-relleno"></div></div>
         <div class="fw-texto" id="fw-texto"></div>
