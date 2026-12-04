@@ -1,0 +1,113 @@
+{% extends 'portal/layouts/base.html' %}
+
+{% block title %}Incidencias del equipo - QuattreTV Portal{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+    <h1 class="text-2xl font-bold text-gray-900"><i class="bi bi-exclamation-triangle"></i> Incidencias del equipo</h1>
+    <p class="text-gray-500">Lo que cuenta cada deco de sí mismo: la tele que se desconecta o parpadea por HDMI, la imagen que se corta, la salida en SD (la tele se puede quedar sin señal), los encendidos y reinicios y los cambios de firmware. Los cortes de conexión están en su propia página. Pulsa el aparato para ver su ficha.</p>
+</div>
+
+<div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 mb-6">
+    {% for t in tipos %}
+    <a href="?periodo={{ periodo }}&tipo={% if tipo == t.tipo %}{% else %}{{ t.tipo }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}"
+       class="block bg-white rounded-xl shadow-sm p-4 hover:-translate-y-0.5 transition-transform {% if tipo == t.tipo %}ring-2 ring-blue-400{% endif %}">
+        <span class="px-2 py-0.5 rounded text-xs {{ t.color }}">{{ t.nombre }}</span>
+        <div class="mt-2 text-2xl font-bold text-gray-900">{{ t.n }}</div>
+        <div class="text-xs text-gray-500">{{ t.aparatos }} aparato{{ t.aparatos|pluralize }}</div>
+    </a>
+    {% endfor %}
+</div>
+
+<form method="get" class="bg-white rounded-xl shadow-sm p-4 mb-6 grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+    <div class="md:col-span-3">
+        <select name="periodo" onchange="this.form.submit()" class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+            {% for p, nombre, d in periodos %}<option value="{{ p }}" {% if p == periodo %}selected{% endif %}>{{ nombre }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="md:col-span-3">
+        <select name="tipo" onchange="this.form.submit()" class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="">Todos los tipos</option>
+            {% for t in tipos %}<option value="{{ t.tipo }}" {% if t.tipo == tipo %}selected{% endif %}>{{ t.nombre }}</option>{% endfor %}
+        </select>
+    </div>
+    <div class="md:col-span-5">
+        <input type="text" name="q" value="{{ q }}" placeholder="Buscar MAC, usuario, nombre, canal..."
+               class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+    </div>
+    <button class="md:col-span-1 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600"><i class="bi bi-search"></i></button>
+</form>
+
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    <div class="lg:col-span-2 bg-white rounded-xl shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-gray-200">
+            <h5 class="font-semibold text-gray-800">
+                {% if total %}{{ total }} fila{{ total|pluralize }}{% else %}Ninguna incidencia en este periodo{% endif %}
+                {% if pagina.has_other_pages %}<span class="text-gray-400 font-normal text-sm">· de la {{ pagina.start_index }} a la {{ pagina.end_index }}</span>{% endif %}
+            </h5>
+        </div>
+        {% if filas %}
+        <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+            <thead class="bg-gray-50 text-gray-500 text-xs">
+                <tr>
+                    <th class="px-4 py-2 text-left font-medium">Aparato</th>
+                    <th class="px-4 py-2 text-left font-medium">Cuándo</th>
+                    <th class="px-4 py-2 text-left font-medium">Qué</th>
+                    <th class="px-4 py-2 text-right font-medium">Veces</th>
+                    <th class="px-4 py-2 text-left font-medium">Detalle</th>
+                </tr>
+            </thead>
+            <tbody>
+            {% for f in filas %}
+                <tr class="border-t border-gray-100 align-top hover:bg-gray-50">
+                    <td class="px-4 py-2">
+                        <a href="{% url 'portal:device_edit' f.i.device.id %}#incidencias" class="text-blue-600 hover:underline font-mono text-xs">{{ f.i.device.mac_address }}</a>
+                        <div class="text-xs text-gray-500">{{ f.i.device.model }} · {{ f.i.device.user.username|default:"" }}</div>
+                    </td>
+                    <td class="px-4 py-2 whitespace-nowrap text-xs">{{ f.i.inicio|date:"d/m H:i" }}{% if f.i.veces > 1 %}<br><span class="text-gray-400">hasta {{ f.i.fin|date:"H:i" }}</span>{% endif %}</td>
+                    <td class="px-4 py-2"><span class="px-1.5 py-0.5 rounded text-xs whitespace-nowrap {{ f.color }}">{{ f.i.get_tipo_display }}</span></td>
+                    <td class="px-4 py-2 text-right font-semibold">{{ f.i.veces }}</td>
+                    <td class="px-4 py-2 text-xs text-gray-600">{{ f.i.detalle }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% endif %}
+        {% include 'portal/includes/_paginas.html' %}
+    </div>
+    <div class="lg:col-span-1 space-y-6">
+        <div class="bg-white rounded-xl shadow-sm overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-200 font-medium text-gray-700">Los que más tienen</div>
+            {% if ranking %}
+            <table class="w-full text-sm">
+                <tbody>
+                    {% for r in ranking %}
+                    <tr class="border-t border-gray-100">
+                        <td class="px-4 py-2">
+                            <a href="{% url 'portal:device_edit' r.device %}#incidencias" class="text-blue-600 hover:underline font-mono text-xs">{{ r.device__mac_address }}</a>
+                            <div class="text-xs text-gray-500">{{ r.device__model }} · {{ r.device__user__username|default:"" }}</div>
+                        </td>
+                        <td class="px-4 py-2 text-right font-semibold text-orange-700">{{ r.n }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% else %}
+            <p class="p-6 text-sm text-green-700">Ninguno en este periodo.</p>
+            {% endif %}
+            <p class="px-6 py-3 text-xs text-gray-500 border-t border-gray-100">Sin contar encendidos ni firmware.</p>
+        </div>
+        <div class="bg-white rounded-xl shadow-sm p-6 text-sm text-gray-600 space-y-2">
+            <p class="font-semibold text-gray-800">Qué es cada una</p>
+            <p><b>Tele desconectada (HDMI)</b>: la tele deja de estar conectada al deco (se apaga, cambia de entrada o corta el HDMI). Una de vez en cuando es normal; muchas seguidas, la tele o el cable fallan.</p>
+            <p><b>Parpadeo del HDMI</b>: el HDMI se pierde un momento y vuelve. El cliente ve un negro corto. Suele ser el cable, la entrada o el ahorro de energía de la tele.</p>
+            <p><b>Corte de imagen</b>: el vídeo se para después de 10 s o más viéndolo; el portal lo vuelve a pedir solo. Si les pasa a muchos a la vez, es el canal o el CDN.</p>
+            <p><b>Salida en SD</b>: el deco saca 576i/480i por HDMI. Imagen peor, y hay teles que se quedan sin señal. Se arregla con «Recuperar imagen» en la ficha o desenchufando el deco con la tele encendida.</p>
+            <p><b>Encendido o reinicio</b>: el deco se ha encendido, reiniciado o lo han desenchufado (no cuenta salir de reposo).</p>
+            <p class="text-xs text-gray-500">Las del mismo tipo seguidas (menos de 15 min entre una y otra) van en la misma fila. HDMI y encendidos solo en decos con el portal recargado desde el 04/12/2026.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}

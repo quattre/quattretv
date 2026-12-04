@@ -114,6 +114,7 @@ def dashboard(request):
         'active_page': 'dashboard',
         'stats': stats,
         'cortes': cortes.resumen(),
+        'incid': _resumen_incidencias(),
         'maquina_tarjetas': [('cpu', 'CPU'), ('carga', 'Carga'), ('mem', 'Memoria'),
                              ('disco', 'Disco'), ('red', 'Red')],
         'recent_users': recent_users,
@@ -1695,6 +1696,67 @@ def cortes_list(request):
         'grupo': int(cortes.GRUPO.total_seconds() // 60),
     }
     return render(request, 'portal/pages/cortes.html', context)
+
+
+def _resumen_incidencias():
+    try:
+        from apps.devices import incidencias
+        return incidencias.resumen()
+    except Exception:
+        return {'aparatos': 0, 'veces': 0}
+
+
+@staff_member_required
+def incidencias_list(request):
+    """
+    Las incidencias de los equipos (apps/devices/incidencias.py): HDMI,
+    encendidos, imagen cortada, salida en SD, firmware. Como la de cortes
+    (Sergio, 04/12/2026: "en el portal no veo los errores").
+    """
+    from django.db.models import Count, Sum
+    from apps.devices import incidencias
+    from apps.devices.models import IncidenciaEquipo
+
+    periodo = request.GET.get('periodo', '24h')
+    dias = dict((p, d) for p, _, d in PERIODOS_CORTES).get(periodo, 1)
+    qs = IncidenciaEquipo.objects.select_related('device', 'device__user')
+    if dias:
+        qs = qs.filter(fin__gte=timezone.now() - timedelta(days=dias))
+    tipo = request.GET.get('tipo', '')
+    if tipo:
+        qs = qs.filter(tipo=tipo)
+    q = request.GET.get('q', '').strip()
+    if q:
+        qs = qs.filter(Q(device__mac_address__icontains=q) | Q(device__user__username__icontains=q) |
+                       Q(device__name__icontains=q) | Q(detalle__icontains=q))
+    qs = qs.order_by('-fin')
+    pagina = Paginator(qs, 50).get_page(request.GET.get('page'))
+    filas = []
+    for i in pagina.object_list:
+        filas.append({'i': i, 'color': incidencias.COLORES.get(i.tipo, 'bg-gray-100 text-gray-700')})
+    por_tipo = {r['tipo']: r for r in qs.values('tipo').annotate(n=Sum('veces'), aparatos=Count('device', distinct=True))}
+    tipos = [{'tipo': t, 'nombre': n, 'n': por_tipo.get(t, {}).get('n', 0),
+              'aparatos': por_tipo.get(t, {}).get('aparatos', 0),
+              'color': incidencias.COLORES.get(t, '')} for t, n in IncidenciaEquipo.TIPOS]
+    ranking = list(qs.exclude(tipo__in=('firmware', 'arranque')).values(
+        'device', 'device__mac_address', 'device__model', 'device__user__username')
+        .annotate(n=Sum('veces')).order_by('-n')[:15])
+    context = {
+        'active_page': 'incidencias',
+        'stats': get_base_stats(),
+        'filas': filas,
+        'pagina': pagina,
+        'paginas': _paginas(pagina),
+        'consulta': _consulta_sin_pagina(request),
+        'periodos': PERIODOS_CORTES,
+        'periodo': periodo,
+        'tipo': tipo,
+        'tipos': tipos,
+        'q': q,
+        'ranking': ranking,
+        'total': qs.count(),
+    }
+    return render(request, 'portal/pages/incidencias.html', context)
 
 
 # Settings

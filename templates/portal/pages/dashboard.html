@@ -85,6 +85,26 @@
                 <i class="bi bi-exclamation-triangle"></i> Corte general {{ g.cuando|date:"d/m H:i" }} ({{ g.aparatos }} aparatos)</small>
         {% endfor %}
     </a>
+
+    <!-- Incidencias de los equipos en 24 h (apps/devices/incidencias.py) -->
+    <a href="{% url 'portal:incidencias' %}?periodo=24h"
+       class="block bg-white rounded-xl p-6 shadow-sm hover:-translate-y-1 transition-transform{% if incid.aparatos %} ring-2 ring-orange-200{% endif %}"
+       title="Decos con HDMI que falla, imagen cortada o salida en SD en las últimas 24 h (sin contar encendidos ni firmware). Pulsa para verlos.">
+        <div class="flex justify-between">
+            <div>
+                <h3 class="text-3xl font-bold{% if incid.aparatos %} text-orange-600{% endif %}">{{ incid.aparatos }}</h3>
+                <p class="text-gray-500">Incidencias del equipo</p>
+            </div>
+            <div class="w-14 h-14 rounded-xl bg-gradient-to-br {% if incid.aparatos %}from-orange-500 to-yellow-400{% else %}from-gray-300 to-gray-400{% endif %} flex items-center justify-center text-white text-2xl">
+                <i class="bi bi-exclamation-triangle"></i>
+            </div>
+        </div>
+        {% if incid.aparatos %}
+            <small class="text-orange-700">aparato{{ incid.aparatos|pluralize }} en 24 h · {{ incid.veces }} vez{{ incid.veces|pluralize:"es" }} · ver registro</small>
+        {% else %}
+            <small class="text-green-600">Ninguna en 24 h · ver registro</small>
+        {% endif %}
+    </a>
 </div>
 
 <!-- La maquina: se refresca sola cada 5 segundos -->

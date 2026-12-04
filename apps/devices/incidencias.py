@@ -151,5 +151,11 @@ def cuantas_24h(ids=None):
     return {r['device_id']: r['n'] for r in qs.values('device_id').annotate(n=Sum('veces'))}
 
 
+def resumen():
+    """Para la tarjeta del dashboard: aparatos con incidencias que son un problema en 24 h."""
+    c = cuantas_24h()
+    return {'aparatos': len(c), 'veces': sum(c.values())}
+
+
 def de_lista(devices):
     return cuantas_24h([d.id for d in devices])
