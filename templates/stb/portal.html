@@ -632,6 +632,8 @@
             firmwareRemoto(js.firmware);
         } else if (evento === 'entorno' && js && js.entorno) {
             entornoRemoto(js.entorno);
+        } else if (evento === 'hdmi') {
+            renegociarHdmi('panel');
         } else if (evento === 'diagnostico') {
             diagnosticoRemoto(js && js.diagnostico ? js.diagnostico.variables : null);
         }
@@ -7453,6 +7455,59 @@
             setTimeout(function() { location.reload(); }, 300);
         }
     }
+
+    // La tele sin señal con el deco encendido: el deco esta configurado en HD
+    // pero saca 576i/480i (vmode), y hay teles (la LG de la oficina) que no lo
+    // enseñan y se apagan solas. Pasa sin que se sepa por que, tambien con la
+    // 2.20.12, y no vuelve solo; el reinicio remoto tampoco lo arregla. Lo que
+    // si lo arregla es apagarlo y encenderlo con el mando (04/12/2026): el deco
+    // vuelve a leer la tele y negocia de nuevo. Aqui se hace lo mismo: 3 s en
+    // reposo y se enciende. No fuerza ningun modo. Ministra no hacia nada.
+    var renegociado = 0;
+    function tvsystemDeco() {
+        try { return String(JSON.parse(gSTB.GetEnv(JSON.stringify({varList: ['tvsystem']}))).result.tvsystem || ''); } catch (e) { return ''; }
+    }
+    function renegociarHdmi(motivo) {
+        if (typeof gSTB === 'undefined' || !gSTB.StandBy || enReposo || firmwareEnCurso) return false;
+        var antes = modoSalida(), ts = tvsystemDeco();
+        renegociado = new Date().getTime();
+        try { localStorage.setItem('qtvRenegociado', String(renegociado)); } catch (e) {}
+        var ch = (!diferido && !videoAyuda && canalStb && canalStb.id && canalStb.cmd) ? canalStb : null;
+        api('type=stb&action=log&diag=' + encodeURIComponent('hdmi renegocia (' + motivo + ') vmode=' + antes + ' tvsystem=' + ts), function() {});
+        clearTimeout(colaStb);
+        testigoStb++;
+        try { if (stbAPI && stbAPI.Stop) stbAPI.Stop(); } catch (err) {}
+        try { gSTB.StandByMode = 1; } catch (err) {}
+        try { gSTB.StandBy(true); } catch (err) {}
+        setTimeout(function() {
+            try { gSTB.StandBy(false); } catch (err) {}
+            setTimeout(function() {
+                salidaVideo = null;
+                if (ch && !diferido && !videoAyuda && !enReposo) { try { playChannel(ch); } catch (err) {} }
+                setTimeout(function() {
+                    salidaVideo = null;
+                    api('type=stb&action=log&diag=' + encodeURIComponent('hdmi tras renegociar vmode=' + modoSalida() + ' (antes ' + antes + ')'), function() {});
+                    try { if (!isFullscreen && (view === 'list' || view === 'rejilla')) setViewportPreview(); } catch (err) {}
+                }, 5000);
+            }, 1500);
+        }, 3000);
+        return true;
+    }
+    // Solo con el modulo hdmi_auto, como mucho una vez por hora, y solo si
+    // el deco esta configurado en HD (no en Auto ni en SD) y dice tener tele.
+    function vigilarSalida() {
+        if (!conModulo('hdmi_auto') || typeof gSTB === 'undefined' || enReposo || firmwareEnCurso) return;
+        var vm = modoSalida(), ts = tvsystemDeco(), hdmi = -1;
+        if (!/^(576|480)/.test(vm) || !/(720|1080|2160)/.test(ts)) return;
+        try { if (gSTB.GetHDMIConnectionState) hdmi = gSTB.GetHDMIConnectionState(); } catch (e) {}
+        if (hdmi !== 2) return;
+        var ultima = renegociado;
+        try { ultima = Math.max(ultima, parseInt(localStorage.getItem('qtvRenegociado') || '0', 10) || 0); } catch (e) {}
+        if (new Date().getTime() - ultima < 3600000) return;
+        renegociarHdmi('auto');
+    }
+    setTimeout(vigilarSalida, 20000);
+    setInterval(vigilarSalida, 300000);
 
     function handleKey(e) {
         apuntarTecla(e);

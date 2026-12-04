@@ -947,6 +947,14 @@ def handle_get_modules(request):
         omini = []
     if device and (device.mac_address in omini or 'todos' in omini):
         modulos.append('osd_mini')
+    # El deco que se queda en 576i estando en HD: el portal lo renegocia solo
+    # (portal.html, vigilarSalida). A prueba en la oficina desde el 04/12/2026.
+    try:
+        hauto = cache.get('hdmi_auto') or []
+    except Exception:
+        hauto = []
+    if device and (device.mac_address in hauto or 'todos' in hauto):
+        modulos.append('hdmi_auto')
 
     # Lo probado en el MAG322 de la oficina el 25/11/2026 y puesto a todos ese
     # dia (Sergio: "aplicalo a todos"). En el portal, lo que es solo para los

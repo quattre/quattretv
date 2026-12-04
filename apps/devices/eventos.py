@@ -22,6 +22,10 @@ EVENTOS = {
     # En reposo (gSTB.StandBy): el deco apaga la imagen y se enciende con el
     # mando. Solo decos: las teles no dejan apagarse desde una app.
     'apagar': 'Apagar el deco (reposo)',
+    # Reposo 3 s y se enciende solo: el deco vuelve a negociar el HDMI con la
+    # tele. Saca de 576i a un deco que esta en HD y la tele se ha quedado sin
+    # señal (LG de la oficina, 04/12/2026). Solo decos.
+    'hdmi': 'Recuperar la imagen (renegociar el HDMI)',
     # Solo lee los bancos de firmware y los ajustes de arranque, al registro.
     'diagnostico': 'Contar bancos y ajustes de arranque',
 }
