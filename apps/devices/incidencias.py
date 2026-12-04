@@ -1,0 +1,145 @@
+"""
+Incidencias del equipo: lo que le pasa al aparato aparte de los cortes de
+conexion (esos estan en cortes.py), para la ficha del panel y la lista de
+Dispositivos.
+
+Lo pidio Sergio el 04/12/2026: la tele LG de la oficina se quedaba sin
+señal, un cliente veia cortes que eran parpadeos del HDMI... y nada de eso se
+veia en el panel; habia que buscarlo en el registro del servidor.
+
+Sale de lo que el portal ya cuenta con type=stb&action=log (handle_log):
+  - "hdmi fuera" / "hdmi vuelve ..."   la tele se desconecta del deco o
+                                        parpadea (eventos 33 y 32 del MAG)
+  - "equipo encendido"                  el portal arranca en un navegador
+                                        nuevo: se ha encendido, reiniciado o
+                                        desenchufado (no cuenta salir de reposo)
+  - "repro evento 5 N ms CANAL ["       la imagen se corta despues de N ms
+                                        viendo el canal (el portal la vuelve a
+                                        pedir sola)
+  - "ventana=... vmode=576i ..."        el deco saca SD: hay teles (la LG de
+                                        la oficina) que se quedan sin señal
+  - "equipo modelo=... ver=N"           cambio de firmware
+Las seguidas del mismo tipo (menos de JUNTAS entre una y otra) van en la
+misma fila, con cuantas veces.
+"""
+import re
+from datetime import timedelta
+
+from django.utils import timezone
+
+from .models import IncidenciaEquipo
+
+JUNTAS = timedelta(minutes=15)
+CORTE_MINIMO = 10000          # ms viendo el canal: menos es zapping o no arrancar
+COLORES = {
+    'hdmi': 'bg-orange-100 text-orange-800',
+    'hdmi_parpadeo': 'bg-yellow-100 text-yellow-800',
+    'arranque': 'bg-blue-100 text-blue-800',
+    'imagen': 'bg-red-100 text-red-800',
+    'sd': 'bg-purple-100 text-purple-800',
+    'firmware': 'bg-green-100 text-green-800',
+}
+
+
+def apuntar(device, tipo, detalle='', juntas=JUNTAS, ahora=None):
+    """Una incidencia; si hay una igual hace poco, suma una vez mas a esa."""
+    ahora = ahora or timezone.now()
+    ultima = (IncidenciaEquipo.objects
+              .filter(device=device, tipo=tipo, fin__gte=ahora - juntas)
+              .order_by('-fin').first())
+    if ultima:
+        ultima.veces += 1
+        ultima.fin = ahora
+        if detalle:
+            ultima.detalle = detalle[:200]
+        ultima.save(update_fields=['veces', 'fin', 'detalle'])
+        return ultima
+    return IncidenciaEquipo.objects.create(device=device, tipo=tipo, inicio=ahora, fin=ahora,
+                                           detalle=detalle[:200])
+
+
+def _minutos(ms):
+    s = ms // 1000
+    if s < 60:
+        return '%d s' % s
+    if s < 3600:
+        return '%d min' % (s // 60)
+    return '%d h %02d min' % (s // 3600, s % 3600 // 60)
+
+
+def desde_diag(device, datos, equipo_antes=None):
+    """Mira una linea que manda el portal y apunta la incidencia, si la hay."""
+    if not device or not datos:
+        return
+    if datos.startswith('hdmi fuera'):
+        apuntar(device, 'hdmi', 'La tele se ha apagado o desconectado del deco (HDMI)')
+        return
+    if datos.startswith('hdmi vuelve'):
+        m = re.search(r'tras (\d+) ms', datos)
+        ms = int(m.group(1)) if m else 0
+        if ms >= 5000:
+            # Cierra la de "fuera": cuanto estuvo sin tele.
+            ultima = (IncidenciaEquipo.objects.filter(device=device, tipo='hdmi')
+                      .order_by('-fin').first())
+            if ultima and timezone.now() - ultima.fin < timedelta(hours=12):
+                ultima.detalle = 'La tele se ha apagado o desconectado del deco (HDMI); volvio tras %s' % _minutos(ms)
+                ultima.fin = timezone.now()
+                ultima.save(update_fields=['detalle', 'fin'])
+            return
+        apuntar(device, 'hdmi_parpadeo',
+                'El HDMI ha parpadeado (%s): cable, entrada o ahorro de energia de la tele'
+                % ('sin aviso de desconexion' if not ms else '%d ms' % ms))
+        return
+    if datos.startswith('equipo encendido'):
+        apuntar(device, 'arranque', 'Se ha encendido, reiniciado o desenchufado', juntas=timedelta(minutes=2))
+        return
+    m = re.match(r'repro evento 5 (\d+) ms (.*?) \[', datos)
+    if m:
+        ms = int(m.group(1))
+        if ms >= CORTE_MINIMO:
+            apuntar(device, 'imagen', 'Se corto la imagen en %s tras %s viendolo; el portal lo vuelve a pedir'
+                    % (m.group(2)[:60], _minutos(ms)))
+        return
+    if datos.startswith('ventana='):
+        vm = re.search(r'vmode=((?:576|480)[ip])', datos)
+        if vm and 'hdmi=2' in datos:
+            apuntar(device, 'sd', 'El deco saca %s por HDMI: imagen en baja calidad, y hay teles que se quedan sin señal. '
+                    'Se arregla desenchufando el deco con la tele encendida' % vm.group(1),
+                    juntas=timedelta(hours=24))
+        return
+    if datos.startswith('equipo ') and equipo_antes is not None:
+        ver = re.search(r' ver=(\d+)', datos)
+        antes = str((equipo_antes or {}).get('version') or '')
+        if ver and antes and ver.group(1) != antes:
+            apuntar(device, 'firmware', 'Firmware cambiado: %s → %s' % (antes, ver.group(1)),
+                    juntas=timedelta(seconds=0))
+
+
+def de(device, dias=7, cuantas=60):
+    desde = timezone.now() - timedelta(days=dias)
+    qs = IncidenciaEquipo.objects.filter(device=device, fin__gte=desde).order_by('-fin')
+    filas = []
+    for i in qs[:cuantas]:
+        filas.append({'inicio': i.inicio, 'fin': i.fin, 'veces': i.veces, 'detalle': i.detalle,
+                      'tipo': i.get_tipo_display(), 'color': COLORES.get(i.tipo, 'bg-gray-100 text-gray-700')})
+    hace24 = timezone.now() - timedelta(hours=24)
+    return {'lista': filas, 'en_24h': sum(i.veces for i in qs.filter(fin__gte=hace24)), 'dias': dias}
+
+
+def cuantas_24h(ids=None):
+    """
+    {device_id: veces en 24 h} de las que son un problema, para el aviso de la
+    lista. No cuentan el firmware ni los encendidos (desenchufar es normal),
+    ni apagar la tele de vez en cuando: la desconexion HDMI solo cuenta si se
+    repite (3 o mas seguidas, la tele o el cable fallan).
+    """
+    from django.db.models import Q, Sum
+    qs = IncidenciaEquipo.objects.filter(fin__gte=timezone.now() - timedelta(hours=24)).filter(
+        Q(tipo__in=('imagen', 'hdmi_parpadeo', 'sd')) | Q(tipo='hdmi', veces__gte=3))
+    if ids is not None:
+        qs = qs.filter(device_id__in=ids)
+    return {r['device_id']: r['n'] for r in qs.values('device_id').annotate(n=Sum('veces'))}
+
+
+def de_lista(devices):
+    return cuantas_24h([d.id for d in devices])

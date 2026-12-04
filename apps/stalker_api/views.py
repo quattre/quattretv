@@ -389,6 +389,16 @@ def handle_log(request):
         import logging
         logging.getLogger('quattretv.diag').warning(
             'DIAG %s %s', device.mac_address if device else 'sin-aparato', datos)
+        # HDMI, encendidos, cortes de imagen, salida en SD, firmware: a las
+        # incidencias de su ficha (apps/devices/incidencias.py). Antes que
+        # apuntar_equipo, que cambia la version que se compara.
+        if device:
+            try:
+                from apps.devices import incidencias, eventos as _ev
+                antes = _ev.equipo_de(device) if datos.startswith('equipo ') else None
+                incidencias.desde_diag(device, datos, equipo_antes=antes)
+            except Exception:
+                logging.getLogger(__name__).exception('incidencia sin apuntar')
         # Al arrancar, el deco cuenta su modelo y firmware: a su ficha.
         if device and datos.startswith('equipo '):
             import re as _re

@@ -108,6 +108,7 @@
                 <option value="activo" {% if request.GET.status == 'activo' %}selected{% endif %}>Activos</option>
                 <option value="inactivo" {% if request.GET.status == 'inactivo' %}selected{% endif %}>Desactivados</option>
                 <option value="cortes" {% if request.GET.status == 'cortes' %}selected{% endif %}>Con cortes de conexión (24 h, los que más primero)</option>
+                <option value="incidencias" {% if request.GET.status == 'incidencias' %}selected{% endif %}>Con incidencias del equipo (24 h, los que más primero)</option>
             </select>
         </div>
         <div class="md:col-span-2">
@@ -191,6 +192,7 @@
                     </td>
                     <td class="px-6 py-4 text-gray-600">{{ device.last_ip|default:"-" }}
                         {% if device.cortes_24h %}<a href="{% url 'portal:device_edit' device.id %}#cortes" class="ml-1 px-2 py-0.5 text-xs rounded-full bg-red-100 text-red-700 whitespace-nowrap" title="Cortes de conexión en las últimas 24 h">⚠ {{ device.cortes_24h }} corte{{ device.cortes_24h|pluralize }}</a>{% endif %}
+                        {% if device.incid_24h %}<a href="{% url 'portal:device_edit' device.id %}#incidencias" class="ml-1 px-2 py-0.5 text-xs rounded-full bg-orange-100 text-orange-800 whitespace-nowrap" title="Incidencias del equipo en las últimas 24 h: HDMI, imagen cortada, salida en SD">⚡ {{ device.incid_24h }} incidencia{{ device.incid_24h|pluralize }}</a>{% endif %}
                     </td>
                     <td class="px-6 py-4 text-gray-600">
                         {% if device.last_seen %}

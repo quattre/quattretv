@@ -470,6 +470,15 @@ def devices_list(request):
             *[When(id=i, then=Value(n)) for i, n in cuantos.items()],
             default=Value(0), output_field=IntegerField()))
         orden = '-n_cortes' if cuantos else orden
+    if status == 'incidencias':
+        # HDMI, imagen cortada, salida en SD (apps/devices/incidencias.py).
+        from django.db.models import Case, IntegerField, Value, When
+        from apps.devices import incidencias
+        cuantas = incidencias.cuantas_24h()
+        devices = devices.filter(id__in=list(cuantas)).annotate(n_incid=Case(
+            *[When(id=i, then=Value(n)) for i, n in cuantas.items()],
+            default=Value(0), output_field=IntegerField()))
+        orden = '-n_incid' if cuantas else orden
 
     # Por paginas: con los ~950 aparatos y los ~1000 clientes del desplegable
     # en una sola pagina, esta pesaba 4 MB y tardaba casi 2 s en el servidor
@@ -481,9 +490,12 @@ def devices_list(request):
     firmwares = eventos.firmware_de_lista(devices)
     from apps.devices import cortes
     cortes_24h = cortes.de_lista(devices)
+    from apps.devices import incidencias
+    incid_24h = incidencias.de_lista(devices)
     for d in devices:
         d.fw = firmwares.get(d.id)
         d.cortes_24h = cortes_24h.get(d.id, 0)
+        d.incid_24h = incid_24h.get(d.id, 0)
 
     context = {
         'active_page': 'devices',
@@ -610,6 +622,8 @@ def device_edit(request, device_id):
     context['fw_lleva'] = eventos.que_lleva(equipo.get('desc')) if equipo else ''
     from apps.devices import cortes
     context['cortes'] = cortes.de(device)
+    from apps.devices import incidencias
+    context['incidencias'] = incidencias.de(device)
 
     return render(request, 'portal/pages/device_edit.html', context)
 

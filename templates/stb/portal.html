@@ -423,6 +423,7 @@
         }
     } catch (err) { estadoVolver = null; }
     var vieneDeRecarga = !!(estadoVolver && estadoVolver.rc);
+    var vinoConEstado = !!estadoVolver;
 
     // Aviso de "actualizando" a pantalla entera al recargar el portal desde el
     // panel. Sin el, el cliente veia negro unos segundos y lo tomaba por un
@@ -522,6 +523,17 @@
         var ver = '';
         try { ver = String(JSON.parse(gSTB.GetEnv(JSON.stringify({varList: ['Image_Version']}))).result.Image_Version || '').replace(/\D/g, ''); } catch (e) {}
         api('type=stb&action=log&diag=' + encodeURIComponent('equipo modelo=' + m + (ver ? ' ver=' + ver : '') + ' fw=' + fw + ' desc=' + desc), function() {});
+        // window.name aguanta las recargas del portal pero no que se cierre el
+        // navegador: vacio quiere decir que el deco se acaba de encender, se ha
+        // reiniciado o lo han desenchufado (incidencias del panel, 04/12/2026).
+        try {
+            if (window.name !== 'quattretv-vivo') {
+                window.name = 'quattretv-vivo';
+                // Recargado por nosotros (#volver=): no se ha encendido. Hace
+                // falta la primera vez, que aun nadie tiene el nombre puesto.
+                if (!vinoConEstado) api('type=stb&action=log&diag=' + encodeURIComponent('equipo encendido'), function() {});
+            }
+        } catch (err) {}
     }
 
     function latido() {
@@ -2146,6 +2158,7 @@
     // con mas espera; si lleva un minuto bien, la cuenta empieza de nuevo.
     var recupera = {id: 0, n: 0, cuando: 0, reloj: null};
     var hdmiFuera = 0;   // cuando llego el ultimo 33 (la tele se fue); 0 si no se ha ido
+    var hdmiEnReposo = false;
     function recuperarDirecto() {
         if (enReposo) return;        // apagado con el mando: no se vuelve a pedir el canal
         var ch = canalStb, ahora = new Date().getTime();
@@ -8006,16 +8019,23 @@
         // Pedir el canal en esos casos sumaba ~6 s de negro a cada parpadeo
         // (00:1A:79:83:35:8F, 04/12/2026: siete 32 sin 33 en una hora).
         // Ministra no hacia nada con el 32 en estos MAG ("corrupted_event").
-        if (ev === '33') hdmiFuera = new Date().getTime();
+        // Cada 33 y cada 32 van al registro (no solo el primero de cada canal):
+        // son las incidencias de HDMI de la ficha del panel (incidencias.py).
+        // Con el deco en reposo no: el propio deco apaga el HDMI.
+        if (ev === '33') {
+            hdmiFuera = new Date().getTime();
+            hdmiEnReposo = !!enReposo;
+            if (!hdmiEnReposo) api('type=stb&action=log&diag=' + encodeURIComponent('hdmi fuera'), function() {});
+        }
         if (ev === '32') {
             var fuera = hdmiFuera ? new Date().getTime() - hdmiFuera : 0;
-            hdmiFuera = 0;
+            var deReposo = hdmiEnReposo || !!enReposo;
+            hdmiFuera = 0; hdmiEnReposo = false;
             if (fuera >= 5000) {
                 if (canalStb && !diferido && !(videoAyuda && videoAyuda.deco)) recuperarDirecto();
-            } else if (canalStb) {
-                api('type=stb&action=log&diag=' + encodeURIComponent('hdmi vuelve ' +
-                    (fuera ? 'tras ' + fuera + ' ms' : 'sin 33') + ': no se pide el canal'), function() {});
             }
+            if (!deReposo) api('type=stb&action=log&diag=' + encodeURIComponent('hdmi vuelve ' +
+                (fuera ? 'tras ' + fuera + ' ms' : 'sin 33') + (fuera >= 5000 ? ': se pide el canal' : ': no se pide el canal')), function() {});
         }
         if (String(evento) === '1' && videoAyuda && videoAyuda.deco) volverDeVideoAyudaDeco();
         else if (String(evento) === '1' && diferido && diferido.tipo === 'directo') volverAlDirecto();

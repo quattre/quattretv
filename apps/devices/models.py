@@ -249,3 +249,36 @@ class CorteConexion(models.Model):
 
     def __str__(self):
         return '%s %s %ss' % (self.device_id or self.ip, self.inicio, self.duracion)
+
+
+class IncidenciaEquipo(models.Model):
+    """
+    Lo que le pasa al aparato aparte de los cortes de conexion: la tele que
+    se desconecta por HDMI, que se enciende o se reinicia, la imagen que se
+    corta, que sale en SD... (apps/devices/incidencias.py). Lo pidio Sergio el
+    04/12/2026: "tendrian que aparecer en los dispositivos, igual que los
+    cortes". Las seguidas del mismo tipo van en una fila (veces).
+    """
+    TIPOS = [
+        ('hdmi', 'Tele desconectada (HDMI)'),
+        ('hdmi_parpadeo', 'Parpadeo del HDMI'),
+        ('arranque', 'Encendido o reinicio'),
+        ('imagen', 'Corte de imagen'),
+        ('sd', 'Salida en SD (576i/480i)'),
+        ('firmware', 'Firmware'),
+    ]
+    device = models.ForeignKey(Device, on_delete=models.CASCADE, related_name='incidencias')
+    tipo = models.CharField(max_length=20, choices=TIPOS, db_index=True)
+    inicio = models.DateTimeField(db_index=True)
+    fin = models.DateTimeField()
+    veces = models.PositiveIntegerField(default=1)
+    detalle = models.CharField(max_length=200, blank=True)
+
+    class Meta:
+        ordering = ['-fin']
+        verbose_name = 'incidencia del equipo'
+        verbose_name_plural = 'incidencias del equipo'
+        indexes = [models.Index(fields=['device', 'tipo', '-fin'], name='devices_incid_dev_tipo_fin')]
+
+    def __str__(self):
+        return '%s %s %s x%d' % (self.device_id, self.tipo, self.inicio, self.veces)
