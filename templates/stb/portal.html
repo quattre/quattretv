@@ -2119,6 +2119,7 @@
     // Volver a pedir el canal que se ha caido. Hasta 6 veces seguidas, cada vez
     // con mas espera; si lleva un minuto bien, la cuenta empieza de nuevo.
     var recupera = {id: 0, n: 0, cuando: 0, reloj: null};
+    var hdmiFuera = 0;   // cuando llego el ultimo 33 (la tele se fue); 0 si no se ha ido
     function recuperarDirecto() {
         if (enReposo) return;        // apagado con el mando: no se vuelve a pedir el canal
         var ch = canalStb, ahora = new Date().getTime();
@@ -7969,7 +7970,23 @@
                 try { if (!isFullscreen && (view === 'list' || view === 'rejilla')) setViewportPreview(); } catch (err) {}
             }, 3000);
         }
-        if (ev === '32' && canalStb && !diferido && !(videoAyuda && videoAyuda.deco)) recuperarDirecto();
+        // Pero solo si la tele de verdad se habia ido: un 33 antes y al menos
+        // 5 s fuera. Hay teles (o cables) que mandan 32 sueltos sin 33, o el
+        // par 33/32 en un segundo; el HDMI parpadea y la imagen vuelve sola.
+        // Pedir el canal en esos casos sumaba ~6 s de negro a cada parpadeo
+        // (00:1A:79:83:35:8F, 04/12/2026: siete 32 sin 33 en una hora).
+        // Ministra no hacia nada con el 32 en estos MAG ("corrupted_event").
+        if (ev === '33') hdmiFuera = new Date().getTime();
+        if (ev === '32') {
+            var fuera = hdmiFuera ? new Date().getTime() - hdmiFuera : 0;
+            hdmiFuera = 0;
+            if (fuera >= 5000) {
+                if (canalStb && !diferido && !(videoAyuda && videoAyuda.deco)) recuperarDirecto();
+            } else if (canalStb) {
+                api('type=stb&action=log&diag=' + encodeURIComponent('hdmi vuelve ' +
+                    (fuera ? 'tras ' + fuera + ' ms' : 'sin 33') + ': no se pide el canal'), function() {});
+            }
+        }
         if (String(evento) === '1' && videoAyuda && videoAyuda.deco) volverDeVideoAyudaDeco();
         else if (String(evento) === '1' && diferido && diferido.tipo === 'directo') volverAlDirecto();
         else if (String(evento) === '1' && diferido && diferido.tipo === 'grabacion' && isFullscreen && !salto) terminarGrabacion();
