@@ -384,8 +384,9 @@
     // estaban en reposo se ponian a bajar La 1 (26/11/2026). Antes de recargar
     // se apunta donde se esta en la direccion (#volver=...; en el MAG322 el
     // localStorage no dura) y al cargar se vuelve ahi.
-    function recargarConEstado() {
+    function recargarConEstado(conAviso) {
         var e = {};
+        if (conAviso) e.rc = 1;
         try {
             var ch = channels[playingChannelIdx >= 0 ? playingChannelIdx : currentChannel];
             if (ch) e.ch = ch.id;
@@ -421,6 +422,23 @@
             location.hash = '';
         }
     } catch (err) { estadoVolver = null; }
+    var vieneDeRecarga = !!(estadoVolver && estadoVolver.rc);
+
+    // Aviso de "actualizando" a pantalla entera al recargar el portal desde el
+    // panel. Sin el, el cliente veia negro unos segundos y lo tomaba por un
+    // corte. Se enseña antes de recargar y otra vez al arrancar el portal
+    // nuevo (estado rc=1), y se quita cuando vuelve la imagen o a los 20 s.
+    var relojRecarga = null;
+    function avisoRecarga(si, maximo) {
+        var p = document.getElementById('rc-pantalla');
+        if (!p) return;
+        clearTimeout(relojRecarga);
+        if (!si) { p.style.display = 'none'; return; }
+        if (mensajeAbierto) try { cerrarMensaje(); } catch (err) {}
+        try { graficosDelanteInsistiendo(); } catch (err) {}
+        p.style.display = 'block';
+        relojRecarga = setTimeout(function() { avisoRecarga(false); }, maximo || 20000);
+    }
 
     // Se llama cuando ya estan los canales y no hay novedades que enseñar.
     // true si se ha ocupado (y no hay que arrancar la vista previa normal).
@@ -587,7 +605,15 @@
             // Lo que no es un deco no se puede reiniciar desde aqui: se recarga.
             location.reload();
         } else if (evento === 'recargar') {
-            recargarConEstado();
+            // Con la tele delante, primero se avisa en grande de que es una
+            // actualizacion y no un corte (Sergio, 04/12/2026); el aviso sigue
+            // en el portal nuevo hasta que vuelve la imagen (ver avisoRecarga).
+            // En reposo nadie mira: se recarga sin mas.
+            var enRep = false;
+            try { enRep = decoEnReposo(); } catch (err) {}
+            if (enRep || firmwareEnCurso) { recargarConEstado(); return; }
+            avisoRecarga(true);
+            setTimeout(function() { recargarConEstado(true); }, 4000);
         } else if (evento === 'mensaje' && js && js.msg) {
             mostrarMensaje(js.msg.titulo, js.msg.texto);
         } else if (evento === 'firmware' && js && js.firmware) {
@@ -7947,6 +7973,10 @@
         }
         if (String(evento) === '4' && !arrancoStb) {       // empezo a reproducir
             arrancoStb = true;
+            if (vieneDeRecarga) {          // ya hay imagen: fuera el aviso de recarga
+                vieneDeRecarga = false;
+                setTimeout(function() { avisoRecarga(false); }, 1500);
+            }
             // Cuanto tarda en salir la imagen: el 322 y el 420 van mas lentos
             // que el resto y hay que ver cuanto y en que canales.
             if (canalStb) api('type=stb&action=log&diag=' + encodeURIComponent('repro arranca ' +
@@ -8013,6 +8043,7 @@
     window.onload = function() {
         disenoPequeno();
         ajustarLienzo();
+        if (vieneDeRecarga) avisoRecarga(true, 15000);
         init();
     };
     window.addEventListener('resize', ajustarLienzo);
@@ -8905,6 +8936,27 @@
         #fw-pantalla .fw-texto { margin-top: 40px; font-size: 34px; color: #d6d6d6; }
         #fw-pantalla .fw-reloj { margin-top: 12px; font-size: 28px; color: #9a9a9a; }
 
+        /* Recargando el portal desde el panel (ver avisoRecarga): que se vea que
+           es una actualizacion nuestra y no un corte. Verde de la marca, no rojo:
+           aqui no hay nada que no se pueda tocar. */
+        #rc-pantalla {
+            position: fixed; z-index: 99; display: none;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; color: #fff; text-align: center;
+        }
+        #rc-pantalla .rc-caja { position: absolute; top: 12%; left: 0; right: 0; }
+        #rc-pantalla .rc-logo img { height: 64px; width: auto; }
+        #rc-pantalla .rc-rueda {
+            width: 120px; height: 120px; margin: 60px auto 0;
+            border: 14px solid #2c3236; border-top-color: #bff102; border-radius: 50%;
+            -webkit-animation: rc-gira 1s linear infinite; animation: rc-gira 1s linear infinite;
+        }
+        @-webkit-keyframes rc-gira { from { -webkit-transform: rotate(0deg); } to { -webkit-transform: rotate(360deg); } }
+        @keyframes rc-gira { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        #rc-pantalla .rc-titulo { margin-top: 56px; font-size: 80px; font-weight: bold; color: #bff102; line-height: 1.1; }
+        #rc-pantalla .rc-sub { margin-top: 30px; font-size: 44px; color: #fff; }
+        #rc-pantalla .rc-texto { margin-top: 22px; font-size: 36px; color: #c3c8ca; }
+
         .pinbox {
             font-family: Poppins, 'Segoe UI', Arial, sans-serif;
             font-size: 56px; letter-spacing: 12px; color: #bff102; font-weight: 600;
@@ -9168,6 +9220,11 @@
             #fw-pantalla .fw-barra { height: 27px; margin-top: 22px; border-width: 3px; border-radius: 16px; }
             #fw-pantalla .fw-texto { margin-top: 26px; font-size: 23px; }
             #fw-pantalla .fw-reloj { margin-top: 8px; font-size: 19px; }
+            #rc-pantalla .rc-logo img { height: 43px; }
+            #rc-pantalla .rc-rueda { width: 80px; height: 80px; margin-top: 40px; border-width: 9px; }
+            #rc-pantalla .rc-titulo { margin-top: 38px; font-size: 54px; }
+            #rc-pantalla .rc-sub { margin-top: 20px; font-size: 30px; }
+            #rc-pantalla .rc-texto { margin-top: 15px; font-size: 24px; }
             #mensaje { padding: 26px 34px; border-radius: 12px; }
             #mensaje .m-t { font-size: 27px; }
             #mensaje .m-x { font-size: 18px; line-height: 25px; margin-top: 10px; }
@@ -9501,6 +9558,13 @@
         <div class="titulo">Se ha perdido la conexion</div>
         <div class="detalle" id="sinred-detalle">Reintentando...</div>
     </div>
+    <div id="rc-pantalla"><div class="rc-caja">
+        <div class="rc-logo"><img src="{% static 'stb/quattretv.svg' %}" alt="QuattreTV"></div>
+        <div class="rc-rueda"></div>
+        <div class="rc-titulo">ACTUALIZANDO QUATTRETV</div>
+        <div class="rc-sub">No es un corte: estamos poniendo una mejora en tu equipo.</div>
+        <div class="rc-texto">La imagen vuelve sola en unos segundos. No hace falta tocar nada.</div>
+    </div></div>
     <div id="fw-pantalla"><div class="fw-caja">
         <div class="fw-logo"><img src="{% static 'stb/quattretv.svg' %}" alt="QuattreTV"></div>
         <div class="fw-icono">!</div>
