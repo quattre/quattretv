@@ -90,6 +90,16 @@ def desde_diag(device, datos, equipo_antes=None):
                 'El HDMI ha parpadeado (%s): cable, entrada o ahorro de energia de la tele'
                 % ('sin aviso de desconexion' if not ms else '%d ms' % ms))
         return
+    if datos.startswith('salida cambia'):
+        m = re.search(r'-> ((?:576|480)[ip])', datos)
+        if m:
+            apuntar(device, 'sd', 'Ha pasado a sacar %s con la imagen puesta: la tele puede quedarse sin señal' % m.group(1))
+        return
+    if datos.startswith('hdmi tras renegociar'):
+        m = re.search(r'vmode=(\S+) \(antes (\S+)\)', datos)
+        if m:
+            apuntar(device, 'sd', 'Sacaba %s; el portal lo ha puesto 3 s en reposo y ahora saca %s' % (m.group(2), m.group(1)))
+        return
     if datos.startswith('equipo encendido'):
         apuntar(device, 'arranque', 'Se ha encendido, reiniciado o desenchufado', juntas=timedelta(minutes=2))
         return

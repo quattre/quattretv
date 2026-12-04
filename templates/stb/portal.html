@@ -7486,28 +7486,38 @@
                 if (ch && !diferido && !videoAyuda && !enReposo) { try { playChannel(ch); } catch (err) {} }
                 setTimeout(function() {
                     salidaVideo = null;
-                    api('type=stb&action=log&diag=' + encodeURIComponent('hdmi tras renegociar vmode=' + modoSalida() + ' (antes ' + antes + ')'), function() {});
+                    salidaVista = modoSalida();
+                    api('type=stb&action=log&diag=' + encodeURIComponent('hdmi tras renegociar vmode=' + salidaVista + ' (antes ' + antes + ')'), function() {});
                     try { if (!isFullscreen && (view === 'list' || view === 'rejilla')) setViewportPreview(); } catch (err) {}
                 }, 5000);
             }, 1500);
         }, 3000);
         return true;
     }
-    // Solo con el modulo hdmi_auto, como mucho una vez por hora, y solo si
-    // el deco esta configurado en HD (no en Auto ni en SD) y dice tener tele.
+    // Solo con el modulo hdmi_auto, y solo si el deco esta configurado en HD
+    // (no en Auto ni en SD) y dice tener tele. Se mira cada 30 s: en la
+    // oficina cae a 576i con la imagen puesta, sin tocar nada (Sergio,
+    // 04/12/2026), y cada cambio de salida va al registro para ver que pasa
+    // justo antes. Como mucho una vez cada 10 minutos, por si no lo arregla.
+    var salidaVista = '';
     function vigilarSalida() {
         if (!conModulo('hdmi_auto') || typeof gSTB === 'undefined' || enReposo || firmwareEnCurso) return;
+        salidaVideo = null;
         var vm = modoSalida(), ts = tvsystemDeco(), hdmi = -1;
-        if (!/^(576|480)/.test(vm) || !/(720|1080|2160)/.test(ts)) return;
         try { if (gSTB.GetHDMIConnectionState) hdmi = gSTB.GetHDMIConnectionState(); } catch (e) {}
+        if (salidaVista && vm !== salidaVista)
+            api('type=stb&action=log&diag=' + encodeURIComponent('salida cambia ' + salidaVista + ' -> ' + vm +
+                ' hdmi=' + hdmi + ' tvsystem=' + ts), function() {});
+        salidaVista = vm;
+        if (!/^(576|480)/.test(vm) || !/(720|1080|2160)/.test(ts)) return;
         if (hdmi !== 2) return;
         var ultima = renegociado;
         try { ultima = Math.max(ultima, parseInt(localStorage.getItem('qtvRenegociado') || '0', 10) || 0); } catch (e) {}
-        if (new Date().getTime() - ultima < 3600000) return;
+        if (new Date().getTime() - ultima < 600000) return;
         renegociarHdmi('auto');
     }
     setTimeout(vigilarSalida, 20000);
-    setInterval(vigilarSalida, 300000);
+    setInterval(vigilarSalida, 30000);
 
     function handleKey(e) {
         apuntarTecla(e);
