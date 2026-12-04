@@ -398,7 +398,9 @@ def handle_log(request):
                 antes = _ev.equipo_de(device) if datos.startswith('equipo ') else None
                 incidencias.desde_diag(device, datos, equipo_antes=antes)
             except Exception:
-                logging.getLogger(__name__).exception('incidencia sin apuntar')
+                import traceback
+                logging.getLogger('quattretv.diag').warning(
+                    'INCIDENCIA SIN APUNTAR %s %s', datos[:60], traceback.format_exc()[-600:].replace('\n', ' | '))
         # Al arrancar, el deco cuenta su modelo y firmware: a su ficha.
         if device and datos.startswith('equipo '):
             import re as _re
