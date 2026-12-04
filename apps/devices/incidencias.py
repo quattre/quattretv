@@ -91,9 +91,11 @@ def desde_diag(device, datos, equipo_antes=None):
                 % ('sin aviso de desconexion' if not ms else '%d ms' % ms))
         return
     if datos.startswith('salida cambia'):
-        m = re.search(r'-> ((?:576|480)[ip])', datos)
+        m = re.search(r'(\S+) -> ((?:576|480)[ip]).*?tvsystem=(\S*)', datos)
         if m:
-            apuntar(device, 'sd', 'Ha pasado a sacar %s con la imagen puesta: la tele puede quedarse sin señal' % m.group(1))
+            apuntar(device, 'sd', 'Saca %s por HDMI (estaba en %s, configurado %s): imagen peor, y hay teles que se quedan '
+                    'sin señal. Arreglo: Recuperar imagen, o desenchufarlo con la tele encendida'
+                    % (m.group(2), m.group(1).replace('?', 'arranque'), m.group(3) or '?'), juntas=timedelta(hours=1))
         return
     if datos.startswith('hdmi tras renegociar'):
         m = re.search(r'vmode=(\S+) \(antes (\S+)\)', datos)
@@ -110,13 +112,9 @@ def desde_diag(device, datos, equipo_antes=None):
             apuntar(device, 'imagen', 'Se corto la imagen en %s tras %s viendolo; el portal lo vuelve a pedir'
                     % (m.group(2)[:60], _minutos(ms)))
         return
-    if datos.startswith('ventana='):
-        vm = re.search(r'vmode=((?:576|480)[ip])', datos)
-        if vm and 'hdmi=2' in datos:
-            apuntar(device, 'sd', 'El deco saca %s por HDMI: imagen en baja calidad, y hay teles que se quedan sin señal. '
-                    'Se arregla desenchufando el deco con la tele encendida' % vm.group(1),
-                    juntas=timedelta(hours=24))
-        return
+    # La linea "ventana=" del arranque no sirve: en reposo el deco tambien
+    # dice 576i. La salida en SD llega con "salida cambia" (portal, solo con
+    # la tele puesta y el deco encendido).
     if datos.startswith('equipo ') and equipo_antes is not None:
         ver = re.search(r' ver=(\d+)', datos)
         antes = str((equipo_antes or {}).get('version') or '')

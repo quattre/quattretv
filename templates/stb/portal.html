@@ -7501,16 +7501,26 @@
     // justo antes. Como mucho una vez cada 10 minutos, por si no lo arregla.
     var salidaVista = '';
     function vigilarSalida() {
-        if (!conModulo('hdmi_auto') || typeof gSTB === 'undefined' || enReposo || firmwareEnCurso) return;
+        // En reposo (o sin tele, hdmi distinto de 2) el deco dice 576i aunque
+        // no saque nada: no cuenta. Al recargar el 04/12 a mediodia, 248 MAG540
+        // dijeron 576i y casi todos estaban en reposo.
+        if (typeof gSTB === 'undefined' || enReposo || decoEnReposo() || firmwareEnCurso) { salidaVista = ''; return; }
         salidaVideo = null;
         var vm = modoSalida(), ts = tvsystemDeco(), hdmi = -1;
         try { if (gSTB.GetHDMIConnectionState) hdmi = gSTB.GetHDMIConnectionState(); } catch (e) {}
-        if (salidaVista && vm !== salidaVista)
-            api('type=stb&action=log&diag=' + encodeURIComponent('salida cambia ' + salidaVista + ' -> ' + vm +
-                ' hdmi=' + hdmi + ' tvsystem=' + ts), function() {});
-        salidaVista = vm;
-        if (!/^(576|480)/.test(vm) || !/(720|1080|2160)/.test(ts)) return;
-        if (hdmi !== 2) return;
+        if (hdmi !== 2) { salidaVista = ''; return; }
+        var sd = /^(576|480)/.test(vm), hd = /(720|1080|2160)/.test(ts);
+        // Cada cambio de salida con la tele puesta va al registro (y a las
+        // incidencias si pasa a SD); y la primera vez, si ya esta en SD
+        // estando configurado en HD.
+        if (vm !== salidaVista) {
+            if (salidaVista || (sd && hd))
+                api('type=stb&action=log&diag=' + encodeURIComponent('salida cambia ' + (salidaVista || '?') + ' -> ' + vm +
+                    ' hdmi=' + hdmi + ' tvsystem=' + ts), function() {});
+            salidaVista = vm;
+        }
+        // El arreglo solo con el modulo hdmi_auto y si esta configurado en HD.
+        if (!sd || !hd || !conModulo('hdmi_auto')) return;
         var ultima = renegociado;
         try { ultima = Math.max(ultima, parseInt(localStorage.getItem('qtvRenegociado') || '0', 10) || 0); } catch (e) {}
         if (new Date().getTime() - ultima < 600000) return;
