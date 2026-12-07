@@ -1738,7 +1738,7 @@ def incidencias_list(request):
     tipos = [{'tipo': t, 'nombre': n, 'n': por_tipo.get(t, {}).get('n', 0),
               'aparatos': por_tipo.get(t, {}).get('aparatos', 0),
               'color': incidencias.COLORES.get(t, '')} for t, n in IncidenciaEquipo.TIPOS]
-    ranking = list(qs.exclude(tipo__in=('firmware', 'arranque')).values(
+    ranking = list(qs.filter(tipo__in=incidencias.PROBLEMAS).values(
         'device', 'device__mac_address', 'device__model', 'device__user__username')
         .annotate(n=Sum('veces')).order_by('-n')[:15])
     context = {

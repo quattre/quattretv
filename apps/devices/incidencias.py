@@ -30,6 +30,7 @@ from django.utils import timezone
 from .models import IncidenciaEquipo
 
 JUNTAS = timedelta(minutes=15)
+PROBLEMAS = ('imagen', 'hdmi_parpadeo', 'sd')     # lo demas lo hace el cliente o es normal
 CORTE_MINIMO = 10000          # ms viendo el canal: menos es zapping o no arrancar
 COLORES = {
     'hdmi': 'bg-orange-100 text-orange-800',
@@ -58,6 +59,78 @@ def apuntar(device, tipo, detalle='', juntas=JUNTAS, ahora=None):
                                            detalle=detalle[:200])
 
 
+# La fila "hdmi" de cada aparato pasa por estos estados (en su detalle):
+FUERA = 'La tele se ha apagado o desconectado del deco (HDMI)'          # ahora no hay tele
+VOLVIO = FUERA + '; volvio tras '                                       # + cuanto estuvo fuera
+PARPADEO = 'El HDMI se fue un momento y volvio enseguida (ver Parpadeo del HDMI)'
+APAGADA = ('La tele esta apagada o en reposo con el deco encendido: avisa de que se va y vuelve '
+           'cada pocos segundos (normal en algunas teles)')
+SERIE = timedelta(minutes=5)       # sin avisos durante esto, la tanda de la tele apagada se acaba
+LARGO = 5000                       # ms fuera: menos es un parpadeo
+
+
+def _ultima_hdmi(device):
+    return IncidenciaEquipo.objects.filter(device=device, tipo='hdmi').order_by('-fin').first()
+
+
+def _en_tanda(u, ahora):
+    return bool(u and u.detalle == APAGADA and ahora - u.fin <= SERIE)
+
+
+def tele_apagada(device, ahora=None):
+    """
+    La tele no esta: se ha ido y no ha vuelto, o esta en una tanda de
+    "fuera/vuelve". Hay teles que, apagadas con el deco encendido, sueltan y
+    cogen el HDMI cada 10-30 s toda la noche: 1.420 "tele desconectada" en un
+    deco en 15 h (07/12/2026, "hay cosas que no tienen sentido"). Mientras
+    dura, ni los parpadeos ni los cortes de imagen son de nadie mirando.
+    """
+    ahora = ahora or timezone.now()
+    u = _ultima_hdmi(device)
+    if not u:
+        return False
+    if u.detalle == FUERA:
+        return ahora - u.fin <= timedelta(hours=12)
+    return _en_tanda(u, ahora)
+
+
+def _tele_fuera(device):
+    """
+    Una fila por cada vez que se apaga la tele, aunque avise cien veces: si
+    hace poco que volvio de un apagado de verdad (5 s o mas) y se vuelve a ir,
+    es la tele apagada que avisa una y otra vez (APAGADA). Tras un parpadeo se
+    reutiliza la fila: los parpadeos se cuentan en la suya.
+    """
+    ahora = timezone.now()
+    u = _ultima_hdmi(device)
+    reciente = u and u.fin >= ahora - JUNTAS
+    if reciente and (u.detalle == APAGADA or u.detalle.startswith(VOLVIO)):
+        u.detalle = APAGADA
+    elif reciente and u.detalle in (PARPADEO, FUERA):
+        u.detalle = FUERA
+    else:
+        return IncidenciaEquipo.objects.create(device=device, tipo='hdmi', inicio=ahora, fin=ahora, detalle=FUERA)
+    u.fin = ahora
+    u.save(update_fields=['fin', 'detalle'])
+    return u
+
+
+def _tele_vuelve(device, ms):
+    """Devuelve True si es un parpadeo con la tele encendida (hay que apuntarlo)."""
+    ahora = timezone.now()
+    u = _ultima_hdmi(device)
+    if not u or ahora - u.fin > timedelta(hours=12):
+        return ms < LARGO
+    if _en_tanda(u, ahora):
+        u.fin = ahora
+        u.save(update_fields=['fin'])
+        return False
+    u.detalle = (VOLVIO + _minutos(ms)) if ms >= LARGO else PARPADEO
+    u.fin = ahora
+    u.save(update_fields=['detalle', 'fin'])
+    return ms < LARGO
+
+
 def _minutos(ms):
     s = ms // 1000
     if s < 60:
@@ -72,23 +145,18 @@ def desde_diag(device, datos, equipo_antes=None):
     if not device or not datos:
         return
     if datos.startswith('hdmi fuera'):
-        apuntar(device, 'hdmi', 'La tele se ha apagado o desconectado del deco (HDMI)')
+        _tele_fuera(device)
         return
     if datos.startswith('hdmi vuelve'):
         m = re.search(r'tras (\d+) ms', datos)
-        ms = int(m.group(1)) if m else 0
-        if ms >= 5000:
-            # Cierra la de "fuera": cuanto estuvo sin tele.
-            ultima = (IncidenciaEquipo.objects.filter(device=device, tipo='hdmi')
-                      .order_by('-fin').first())
-            if ultima and timezone.now() - ultima.fin < timedelta(hours=12):
-                ultima.detalle = 'La tele se ha apagado o desconectado del deco (HDMI); volvio tras %s' % _minutos(ms)
-                ultima.fin = timezone.now()
-                ultima.save(update_fields=['detalle', 'fin'])
+        if not m:
+            # "sin 33": el deco repite que hay tele sin haberla perdido (los
+            # MAG540 cada 13 s en algunas teles). La imagen no se va: no es nada.
             return
-        apuntar(device, 'hdmi_parpadeo',
-                'El HDMI ha parpadeado (%s): cable, entrada o ahorro de energia de la tele'
-                % ('sin aviso de desconexion' if not ms else '%d ms' % ms))
+        ms = int(m.group(1))
+        if _tele_vuelve(device, ms):
+            apuntar(device, 'hdmi_parpadeo',
+                    'El HDMI ha parpadeado (%d ms) con la tele encendida: cable, entrada o ahorro de energia de la tele' % ms)
         return
     if datos.startswith('salida cambia'):
         m = re.search(r'(\S+) -> ((?:576|480)[ip]).*?tvsystem=(\S*)', datos)
@@ -108,7 +176,7 @@ def desde_diag(device, datos, equipo_antes=None):
     m = re.match(r'repro evento 5 (\d+) ms (.*?) \[', datos)
     if m:
         ms = int(m.group(1))
-        if ms >= CORTE_MINIMO:
+        if ms >= CORTE_MINIMO and not tele_apagada(device):
             apuntar(device, 'imagen', 'Se corto la imagen en %s tras %s viendolo; el portal lo vuelve a pedir'
                     % (m.group(2)[:60], _minutos(ms)))
         return
