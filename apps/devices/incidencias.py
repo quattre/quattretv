@@ -131,6 +131,30 @@ def _tele_vuelve(device, ms):
     return ms < LARGO
 
 
+def _salida_sd(device, antes, sd, ts):
+    """
+    Una fila por cada vez que se queda en SD. Hay decos que dicen 1080p y 576i
+    alternando cada 30 s durante horas (el 338, MAG540, 07-08/12/2026: 1.581
+    cambios); eso es una sola incidencia que dura, no 790.
+    """
+    ahora = timezone.now()
+    u = (IncidenciaEquipo.objects.filter(device=device, tipo='sd', fin__gte=ahora - timedelta(hours=1))
+         .order_by('-fin').first())
+    if not u:
+        return IncidenciaEquipo.objects.create(
+            device=device, tipo='sd', inicio=ahora, fin=ahora,
+            detalle=('Saca %s por HDMI (estaba en %s, configurado %s): imagen peor, y hay teles que se quedan '
+                     'sin señal. Arreglo: Recuperar imagen, o desenchufarlo con la tele encendida' % (sd, antes, ts))[:200])
+    if ahora - u.fin <= timedelta(minutes=2):
+        u.detalle = ('Salta entre %s y %s una y otra vez (configurado %s): la tele o el cable HDMI. '
+                     'Probar otro cable u otra entrada de la tele' % (antes, sd, ts))[:200]
+    elif ahora - u.fin >= timedelta(minutes=10):
+        u.veces += 1
+    u.fin = ahora
+    u.save(update_fields=['veces', 'fin', 'detalle'])
+    return u
+
+
 def _minutos(ms):
     s = ms // 1000
     if s < 60:
@@ -161,9 +185,7 @@ def desde_diag(device, datos, equipo_antes=None):
     if datos.startswith('salida cambia'):
         m = re.search(r'(\S+) -> ((?:576|480)[ip]).*?tvsystem=(\S*)', datos)
         if m:
-            apuntar(device, 'sd', 'Saca %s por HDMI (estaba en %s, configurado %s): imagen peor, y hay teles que se quedan '
-                    'sin señal. Arreglo: Recuperar imagen, o desenchufarlo con la tele encendida'
-                    % (m.group(2), m.group(1).replace('?', 'arranque'), m.group(3) or '?'), juntas=timedelta(hours=1))
+            _salida_sd(device, m.group(1).replace('?', 'arranque'), m.group(2), m.group(3) or '?')
         return
     if datos.startswith('hdmi tras renegociar'):
         m = re.search(r'vmode=(\S+) \(antes (\S+)\)', datos)
