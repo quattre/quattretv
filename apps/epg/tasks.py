@@ -3,6 +3,7 @@ Celery tasks for EPG updates.
 """
 import gzip
 import logging
+import re
 import zlib
 
 import requests
@@ -71,7 +72,7 @@ def update_epg_source(source_id):
                 programs_to_create.append(Program(
                     channel=channel,
                     epg_id=channel_id,
-                    title=xmltv_text(prog.get('title')),
+                    title=limpiar_titulo(xmltv_text(prog.get('title'))),
                     description=xmltv_text(prog.get('desc')),
                     start_time=start,
                     end_time=stop,
@@ -414,6 +415,21 @@ def xmltv_text(node):
     if isinstance(node, dict):
         return node.get('#text', '') or ''
     return str(node)
+
+
+# open-epg (fichero nuevo spain.xml.gz, 09/12/2026) trae en Atreseries titulos
+# con el enlace pegado delante: "a href=https://www.lavanguardia.com/.../
+# con-el-culo-al-aire-62432Con el culo al aire". Se quita el enlace (acaba en
+# "-<numero>" pegado al titulo); si no queda nada, el titulo sale del enlace.
+ENLACE_TITULO = re.compile(r'^\s*<?a\s+href=["\']?\S*?/([a-z0-9-]*?)-\d+["\']?>?(?=[^\d/-]|$)', re.I)
+
+
+def limpiar_titulo(titulo):
+    m = ENLACE_TITULO.match(titulo or '')
+    if not m:
+        return titulo
+    resto = re.sub(r'</a>\s*$', '', titulo[m.end():]).strip()
+    return resto or m.group(1).replace('-', ' ').strip().capitalize()
 
 
 def parse_xmltv_time(time_str):
