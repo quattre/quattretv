@@ -10,7 +10,7 @@ import requests
 import xmltodict
 from celery import shared_task
 from django.utils import timezone
-from datetime import datetime
+from datetime import datetime, timedelta
 
 logger = logging.getLogger(__name__)
 
@@ -208,10 +208,39 @@ def elegir_fuente(source, programas, guardar=True):
             if nota is not None and nota > mia + NOTA_MARGEN:
                 fuera.add(canal)
                 break
-    if fuera:
-        logger.warning(f"EPG {source.name}: {len(fuera)} de {len(por_canal)} canales "
-                       f"se dejan a otra fuente que cuadra mejor con la EIT")
-    return [p for p in programas if p.channel_id not in fuera]
+    if not fuera:
+        return programas
+    logger.warning(f"EPG {source.name}: {len(fuera)} de {len(por_canal)} canales "
+                   f"se dejan a otra fuente que cuadra mejor con la EIT")
+    # Pero la buena puede tener agujeros (open-epg, 09/12/2026: Cuatro sin nada
+    # de 08:00 a 13:00, TCM toda la noche): ahi si escribe esta.
+    huecos = rellenar_huecos([p for p in programas if p.channel_id in fuera])
+    if huecos:
+        logger.info(f"EPG {source.name}: {len(huecos)} programas rellenan huecos de otra fuente")
+    return [p for p in programas if p.channel_id not in fuera] + huecos
+
+
+def rellenar_huecos(programas, margen=timedelta(minutes=2)):
+    """Los programas que caen donde la guia no tiene nada (con 2 min de margen)."""
+    from .models import Program
+
+    por_canal = {}
+    for p in programas:
+        por_canal.setdefault(p.channel_id, []).append(p)
+    vale = []
+    for canal, ps in por_canal.items():
+        ini = min(p.start_time for p in ps)
+        fin = max(p.end_time for p in ps)
+        hay = list(Program.objects.filter(channel_id=canal, end_time__gt=ini, start_time__lt=fin)
+                   .values_list('start_time', 'end_time'))
+        for p in sorted(ps, key=lambda p: p.start_time):
+            if p.end_time <= p.start_time:
+                continue
+            if any(s < p.end_time - margen and e > p.start_time + margen for s, e in hay):
+                continue
+            vale.append(p)
+            hay.append((p.start_time, p.end_time))
+    return vale
 
 
 def descomprimir(contenido):
@@ -267,13 +296,18 @@ def _replace_programs(programs):
     from .completar import corregir_titulos
     corregir_titulos(programs)
 
+    # Se borran solo los tramos que esta fuente trae de verdad. Antes era todo
+    # entre su primer y su ultimo programa, y si la fuente tenia un agujero
+    # (open-epg, 09/12/2026: Cuatro de 08:00 a 13:00) se llevaba por delante
+    # lo que otra habia puesto ahi y la programacion "se iba". Los saltos de
+    # menos de 15 min entre programas cuentan como seguidos.
     windows = {}
-    for prog in programs:
-        start, end = windows.get(prog.channel_id, (prog.start_time, prog.end_time))
-        windows[prog.channel_id] = (
-            min(start, prog.start_time),
-            max(end, prog.end_time),
-        )
+    for prog in sorted(programs, key=lambda p: p.start_time):
+        tramos = windows.setdefault(prog.channel_id, [])
+        if tramos and prog.start_time <= tramos[-1][1] + timedelta(minutes=15):
+            tramos[-1][1] = max(tramos[-1][1], prog.end_time)
+        else:
+            tramos.append([prog.start_time, prog.end_time])
 
     # Cada fuente trae cosas distintas del mismo programa: una la caratula,
     # otra la categoria, otra el año. Como la ultima en cargar pisaba a las
@@ -281,18 +315,19 @@ def _replace_programs(programs):
     # dos de las fuentes la traen. Lo que la nueva no trae se toma de lo que
     # habia en esa misma franja.
     anteriores = {}
-    for channel_id, (start, end) in windows.items():
-        franja = Program.objects.filter(
-            channel_id=channel_id,
-            start_time__gte=start,
-            # Menor y no menor o igual: el programa que empieza justo donde
-            # acaba esta fuente no lo trae ella, y borrarlo dejaba un hueco
-            # (Cuatro, 18/11/2026: de 21:10 a 23:00 sin nada).
-            start_time__lt=end,
-        )
-        for viejo in franja.values('channel_id', 'start_time', 'title', *COMPLEMENTOS):
-            anteriores[(viejo['channel_id'], viejo['start_time'])] = viejo
-        franja.delete()
+    for channel_id, tramos in windows.items():
+        for start, end in tramos:
+            franja = Program.objects.filter(
+                channel_id=channel_id,
+                start_time__gte=start,
+                # Menor y no menor o igual: el programa que empieza justo donde
+                # acaba esta fuente no lo trae ella, y borrarlo dejaba un hueco
+                # (Cuatro, 18/11/2026: de 21:10 a 23:00 sin nada).
+                start_time__lt=end,
+            )
+            for viejo in franja.values('channel_id', 'start_time', 'title', *COMPLEMENTOS):
+                anteriores[(viejo['channel_id'], viejo['start_time'])] = viejo
+            franja.delete()
 
     for prog in programs:
         viejo = anteriores.get((prog.channel_id, prog.start_time))
