@@ -955,6 +955,14 @@ def handle_get_modules(request):
         hauto = []
     if device and (device.mac_address in hauto or 'todos' in hauto):
         modulos.append('hdmi_auto')
+    # Tele fuera -> deco a reposo; tele vuelve -> se enciende (como Ministra con
+    # standby_on_hdmi_off). A prueba desde el 09/12/2026 (portal.html, hdmiFueraReposo).
+    try:
+        rhdmi = cache.get('reposo_hdmi') or []
+    except Exception:
+        rhdmi = []
+    if device and (device.mac_address in rhdmi or 'todos' in rhdmi):
+        modulos.append('reposo_hdmi')
 
     # Lo probado en el MAG322 de la oficina el 25/11/2026 y puesto a todos ese
     # dia (Sergio: "aplicalo a todos"). En el portal, lo que es solo para los

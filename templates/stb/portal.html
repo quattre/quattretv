@@ -7456,6 +7456,66 @@
         }
     }
 
+    // Lo que hacia Ministra (c/player.js, standby_on_hdmi_off = true): si la
+    // tele se va, el deco a reposo; cuando la tele vuelve, se enciende y vuelve
+    // al canal. Asi cada vez que se apaga y enciende la tele el deco la vuelve a
+    // leer y negocia la salida de nuevo (decos que se quedan en 576i; la LG que
+    // corta el HDMI a los 34 s de encender). El deco solo se enciende cuando la
+    // tele ya ha vuelto: no enciende la tele por su cuenta. 5 s de espera para
+    // no hacer caso a los parpadeos. Si se ha encendido asi 4 veces en 10
+    // minutos se deja encendido, como siempre. A prueba con el modulo
+    // reposo_hdmi desde el 09/12/2026 (cliente con una LG, deco 383).
+    var hdmiReposo = {reloj: null, dormido: 0, vueltas: []};
+    function hdmiFueraReposo() {
+        if (!conModulo('reposo_hdmi')) return;
+        clearTimeout(hdmiReposo.reloj);
+        hdmiReposo.reloj = setTimeout(function() {
+            if (!hdmiFuera || enReposo || decoEnReposo() || firmwareEnCurso) return;
+            if (typeof gSTB === 'undefined' || !gSTB.StandBy) return;
+            var ahora = new Date().getTime();
+            hdmiReposo.vueltas = hdmiReposo.vueltas.filter(function(t) { return ahora - t < 600000; });
+            if (hdmiReposo.vueltas.length >= 4) {
+                api('type=stb&action=log&diag=' + encodeURIComponent('reposo_hdmi: tele fuera, se deja encendido (4 vueltas en 10 min)'), function() {});
+                return;
+            }
+            canalReposo = (!diferido && !videoAyuda && canalStb && canalStb.id && canalStb.cmd) ? canalStb : null;
+            api('type=stb&action=log&diag=' + encodeURIComponent('reposo_hdmi: tele fuera, a reposo vmode=' + modoSalida() +
+                (canalReposo ? ' con ' + (canalReposo.name || canalReposo.id) : ' sin canal')), function() {});
+            enReposo = true;
+            hdmiReposo.dormido = ahora;
+            clearTimeout(colaStb);
+            testigoStb++;
+            try { if (stbAPI && stbAPI.Stop) stbAPI.Stop(); } catch (err) {}
+            try { gSTB.StandByMode = 1; } catch (err) {}
+            try { gSTB.StandBy(true); } catch (err) {}
+        }, 5000);
+    }
+    // Devuelve true si ha encendido el deco (y ya ha vuelto al canal).
+    function hdmiVuelveReposo(fuera) {
+        clearTimeout(hdmiReposo.reloj);
+        if (!hdmiReposo.dormido) return false;
+        if (!enReposo) { hdmiReposo.dormido = 0; return false; }   // ya lo encendio el mando
+        var ahora = new Date().getTime();
+        if (ahora - hdmiReposo.dormido < 5000) return false;       // el propio deco al entrar en reposo
+        hdmiReposo.dormido = 0;
+        hdmiReposo.vueltas.push(ahora);
+        try { gSTB.StandBy(false); } catch (err) {}
+        enReposo = false;
+        var ch = canalReposo;
+        canalReposo = null;
+        api('type=stb&action=log&diag=' + encodeURIComponent('hdmi vuelve tras ' + fuera + ' ms: reposo_hdmi enciende' +
+            (ch ? ', vuelve a ' + (ch.name || ch.id) : ', recarga')), function() {});
+        setTimeout(function() {
+            salidaVideo = null;
+            api('type=stb&action=log&diag=' + encodeURIComponent('reposo_hdmi: tras encender vmode=' + modoSalida()), function() {});
+        }, 10000);
+        if (ch && !diferido && !videoAyuda) {
+            try { playChannel(ch); return true; } catch (err) {}
+        }
+        setTimeout(function() { location.reload(); }, 300);
+        return true;
+    }
+
     // La tele sin señal con el deco encendido: el deco esta configurado en HD
     // pero saca 576i/480i (vmode), y hay teles (la LG de la oficina) que no lo
     // enseñan y se apagan solas. Pasa sin que se sepa por que, tambien con la
@@ -8101,11 +8161,13 @@
             hdmiFuera = new Date().getTime();
             hdmiEnReposo = !!enReposo;
             if (!hdmiEnReposo) api('type=stb&action=log&diag=' + encodeURIComponent('hdmi fuera'), function() {});
+            if (!hdmiEnReposo) hdmiFueraReposo();
         }
         if (ev === '32') {
             var fuera = hdmiFuera ? new Date().getTime() - hdmiFuera : 0;
             var deReposo = hdmiEnReposo || !!enReposo;
             hdmiFuera = 0; hdmiEnReposo = false;
+            if (hdmiVuelveReposo(fuera)) return;
             if (fuera >= 5000) {
                 if (canalStb && !diferido && !(videoAyuda && videoAyuda.deco)) recuperarDirecto();
             }
