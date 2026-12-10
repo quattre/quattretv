@@ -7430,11 +7430,21 @@
     var modoReposoVisto = false;
     function modoReposo() {
         if (conModulo('reposo_ministra')) {
+            // Los MAG5xx traen 3 (reposo profundo), pero si este portal ya les
+            // puso 1 sigue en 1 hasta que se reinicien (visto al ponerlo a
+            // todos el 10/12): en esos se vuelve a poner el 3. En los demas
+            // modelos no se toca, como Ministra.
+            var m = '?', cambia = false;
+            try { m = String(gSTB.StandByMode); } catch (err) {}
+            if (m !== '3' && /^MAG5/i.test(modeloStb || '')) {
+                try { gSTB.StandByMode = 3; cambia = true; } catch (err) {}
+            }
             if (!modoReposoVisto) {
                 modoReposoVisto = true;
-                var m = '?';
-                try { m = String(gSTB.StandByMode); } catch (err) {}
-                api('type=stb&action=log&diag=' + encodeURIComponent('reposo_ministra: StandByMode del deco=' + m + ', no se toca'), function() {});
+                var ahora = '?';
+                try { ahora = String(gSTB.StandByMode); } catch (err) {}
+                api('type=stb&action=log&diag=' + encodeURIComponent('reposo_ministra: StandByMode del deco=' + m +
+                    (cambia ? ', se pone 3 (queda ' + ahora + ')' : ', no se toca')), function() {});
             }
             return;
         }
