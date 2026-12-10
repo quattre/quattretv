@@ -7475,6 +7475,31 @@
         }
     }
 
+    // En reposo profundo (StandByMode 3, el que trae el deco y dejaba Ministra)
+    // el boton de encender no llega al portal: lo atiende el propio deco, que
+    // se despierta, y el portal seguia creyendo que estaba en reposo, con el
+    // video parado y la miniatura en negro (deco 42, 10/12/2026). Si el deco
+    // ya no esta en reposo y el portal si, se hace lo mismo que al encender
+    // con el boton.
+    function despertoSolo() {
+        if (!enReposo || !conModulo('reposo_ministra')) return false;
+        if (typeof gSTB === 'undefined' || !gSTB.GetStandByStatus || decoEnReposo()) return false;
+        var ahora = new Date().getTime();
+        if (ahora - ultimoApagar < 3000 || (hdmiReposo.dormido && ahora - hdmiReposo.dormido < 3000)) return false;
+        enReposo = false;
+        hdmiReposo.dormido = 0;
+        var ch = canalReposo;
+        canalReposo = null;
+        api('type=stb&action=log&diag=' + encodeURIComponent('reposo: el deco se ha encendido solo' +
+            (ch ? ', vuelve a ' + (ch.name || ch.id) : ', recarga')), function() {});
+        if (ch && !diferido && !videoAyuda) {
+            try { playChannel(ch); return true; } catch (err) {}
+        }
+        setTimeout(function() { location.reload(); }, 300);
+        return true;
+    }
+    setInterval(despertoSolo, 2000);
+
     // Lo que hacia Ministra (c/player.js, standby_on_hdmi_off = true): si la
     // tele se va, el deco a reposo; cuando la tele vuelve, se enciende y vuelve
     // al canal. Asi cada vez que se apaga y enciende la tele el deco la vuelve a
