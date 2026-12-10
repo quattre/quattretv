@@ -7480,7 +7480,20 @@
     // se despierta, y el portal seguia creyendo que estaba en reposo, con el
     // video parado y la miniatura en negro (deco 42, 10/12/2026). Si el deco
     // ya no esta en reposo y el portal si, se hace lo mismo que al encender
-    // con el boton.
+    // con el boton. Pero el canal no se pide enseguida: recien despierto el
+    // reproductor aun no esta listo (el primer intento fallaba y tardaba 16 s
+    // en salir). Se pide al volver la tele (evento 32) o a los 8 s.
+    var despierta = {ch: null, reloj: null};
+    function arrancarDespierto() {
+        clearTimeout(despierta.reloj);
+        var ch = despierta.ch;
+        despierta.ch = null;
+        if (!ch) return;
+        if (!enReposo && !diferido && !videoAyuda) {
+            try { playChannel(ch); return; } catch (err) {}
+        }
+        if (!enReposo) location.reload();
+    }
     function despertoSolo() {
         if (!enReposo || !conModulo('reposo_ministra')) return false;
         if (typeof gSTB === 'undefined' || !gSTB.GetStandByStatus || decoEnReposo()) return false;
@@ -7493,7 +7506,10 @@
         api('type=stb&action=log&diag=' + encodeURIComponent('reposo: el deco se ha encendido solo' +
             (ch ? ', vuelve a ' + (ch.name || ch.id) : ', recarga')), function() {});
         if (ch && !diferido && !videoAyuda) {
-            try { playChannel(ch); return true; } catch (err) {}
+            despierta.ch = ch;
+            clearTimeout(despierta.reloj);
+            despierta.reloj = setTimeout(arrancarDespierto, 8000);
+            return true;
         }
         setTimeout(function() { location.reload(); }, 300);
         return true;
@@ -8211,6 +8227,12 @@
             var fuera = hdmiFuera ? new Date().getTime() - hdmiFuera : 0;
             var deReposo = hdmiEnReposo || !!enReposo;
             hdmiFuera = 0; hdmiEnReposo = false;
+            if (despierta.ch) {
+                clearTimeout(despierta.reloj);
+                despierta.reloj = setTimeout(arrancarDespierto, 1000);
+                api('type=stb&action=log&diag=' + encodeURIComponent('reposo: tele lista tras despertar, se pide el canal'), function() {});
+                return;
+            }
             if (hdmiVuelveReposo(fuera)) return;
             if (fuera >= 5000) {
                 if (canalStb && !diferido && !(videoAyuda && videoAyuda.deco)) recuperarDirecto();
