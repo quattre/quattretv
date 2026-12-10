@@ -963,6 +963,14 @@ def handle_get_modules(request):
         rhdmi = []
     if device and (device.mac_address in rhdmi or 'todos' in rhdmi):
         modulos.append('reposo_hdmi')
+    # No forzar StandByMode = 1 al poner en reposo (Ministra no lo tocaba).
+    # A prueba desde el 10/12/2026 (portal.html, modoReposo).
+    try:
+        rmin = cache.get('reposo_ministra') or []
+    except Exception:
+        rmin = []
+    if device and (device.mac_address in rmin or 'todos' in rmin):
+        modulos.append('reposo_ministra')
 
     # Lo probado en el MAG322 de la oficina el 25/11/2026 y puesto a todos ese
     # dia (Sergio: "aplicalo a todos"). En el portal, lo que es solo para los
