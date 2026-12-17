@@ -184,7 +184,10 @@ def desde_diag(device, datos, equipo_antes=None):
         return
     if datos.startswith('salida cambia'):
         m = re.search(r'(\S+) -> ((?:576|480)[ip]).*?tvsystem=(\S*)', datos)
-        if m:
+        # Sin tele el deco baja solo a 576i/480i unos segundos despues del
+        # "hdmi fuera": eso es apagar la tele, no una salida en SD (17/12/2026,
+        # "Salida en SD" y "Tele desconectada" a la vez en el mismo minuto).
+        if m and not tele_apagada(device):
             _salida_sd(device, m.group(1).replace('?', 'arranque'), m.group(2), m.group(3) or '?')
         return
     if datos.startswith('hdmi tras renegociar'):
@@ -199,7 +202,7 @@ def desde_diag(device, datos, equipo_antes=None):
     if m:
         ms = int(m.group(1))
         if ms >= CORTE_MINIMO and not tele_apagada(device):
-            apuntar(device, 'imagen', 'Se corto la imagen en %s tras %s viendolo; el portal lo vuelve a pedir'
+            apuntar(device, 'imagen', 'Se corto la imagen en %s tras %s en ese canal; el portal lo vuelve a pedir'
                     % (m.group(2)[:60], _minutos(ms)))
         return
     # La linea "ventana=" del arranque no sirve: en reposo el deco tambien
@@ -224,16 +227,21 @@ def de(device, dias=7, cuantas=60):
     return {'lista': filas, 'en_24h': sum(i.veces for i in qs.filter(fin__gte=hace24)), 'dias': dias}
 
 
+def q_problemas():
+    """
+    Las que son un problema. No cuentan el firmware ni los encendidos
+    (desenchufar es normal), ni apagar la tele de vez en cuando: la desconexion
+    HDMI solo cuenta si se repite (3 o mas seguidas, la tele o el cable fallan)
+    y no es la tele apagada que avisa una y otra vez (APAGADA).
+    """
+    from django.db.models import Q
+    return Q(tipo__in=PROBLEMAS) | (Q(tipo='hdmi', veces__gte=3) & ~Q(detalle=APAGADA))
+
+
 def cuantas_24h(ids=None):
-    """
-    {device_id: veces en 24 h} de las que son un problema, para el aviso de la
-    lista. No cuentan el firmware ni los encendidos (desenchufar es normal),
-    ni apagar la tele de vez en cuando: la desconexion HDMI solo cuenta si se
-    repite (3 o mas seguidas, la tele o el cable fallan).
-    """
-    from django.db.models import Q, Sum
-    qs = IncidenciaEquipo.objects.filter(fin__gte=timezone.now() - timedelta(hours=24)).filter(
-        Q(tipo__in=('imagen', 'hdmi_parpadeo', 'sd')) | Q(tipo='hdmi', veces__gte=3))
+    """{device_id: veces en 24 h} de las que son un problema, para el aviso de la lista."""
+    from django.db.models import Sum
+    qs = IncidenciaEquipo.objects.filter(fin__gte=timezone.now() - timedelta(hours=24)).filter(q_problemas())
     if ids is not None:
         qs = qs.filter(device_id__in=ids)
     return {r['device_id']: r['n'] for r in qs.values('device_id').annotate(n=Sum('veces'))}

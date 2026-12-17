@@ -1722,19 +1722,29 @@ def incidencias_list(request):
     qs = IncidenciaEquipo.objects.select_related('device', 'device__user')
     if dias:
         qs = qs.filter(fin__gte=timezone.now() - timedelta(days=dias))
-    tipo = request.GET.get('tipo', '')
-    if tipo:
-        qs = qs.filter(tipo=tipo)
     q = request.GET.get('q', '').strip()
     if q:
         qs = qs.filter(Q(device__mac_address__icontains=q) | Q(device__user__username__icontains=q) |
                        Q(device__name__icontains=q) | Q(detalle__icontains=q))
-    qs = qs.order_by('-fin')
-    pagina = Paginator(qs, 50).get_page(request.GET.get('page'))
+    # Por defecto solo lo que es un problema (17/12/2026, Sergio: "hay un
+    # monton de avisos que no tienen sentido"): apagar la tele, encender el
+    # deco o cambiar el firmware es lo normal y tapaba lo demas (3.124 filas
+    # en 24 h, casi todas "tele desconectada").
+    tipo = request.GET.get('tipo', '') or 'problemas'
+    lista = qs
+    if tipo == 'problemas':
+        lista = qs.filter(incidencias.q_problemas())
+    elif tipo != 'todos':
+        lista = qs.filter(tipo=tipo)
+    lista = lista.order_by('-fin')
+    pagina = Paginator(lista, 50).get_page(request.GET.get('page'))
     filas = []
     for i in pagina.object_list:
         filas.append({'i': i, 'color': incidencias.COLORES.get(i.tipo, 'bg-gray-100 text-gray-700')})
-    por_tipo = {r['tipo']: r for r in qs.values('tipo').annotate(n=Sum('veces'), aparatos=Count('device', distinct=True))}
+    # order_by() vacio: con el orden por fecha Django agrupaba tambien por
+    # fecha y cada tarjeta salia con 1 vez y 1 aparato.
+    por_tipo = {r['tipo']: r for r in qs.order_by().values('tipo').annotate(
+        n=Sum('veces'), aparatos=Count('device', distinct=True))}
     tipos = [{'tipo': t, 'nombre': n, 'n': por_tipo.get(t, {}).get('n', 0),
               'aparatos': por_tipo.get(t, {}).get('aparatos', 0),
               'color': incidencias.COLORES.get(t, '')} for t, n in IncidenciaEquipo.TIPOS]
@@ -1754,7 +1764,7 @@ def incidencias_list(request):
         'tipos': tipos,
         'q': q,
         'ranking': ranking,
-        'total': qs.count(),
+        'total': lista.count(),
     }
     return render(request, 'portal/pages/incidencias.html', context)
 
