@@ -196,7 +196,8 @@ def desde_diag(device, datos, equipo_antes=None):
             apuntar(device, 'sd', 'Sacaba %s; el portal lo ha puesto 3 s en reposo y ahora saca %s' % (m.group(2), m.group(1)))
         return
     if datos.startswith('equipo encendido'):
-        apuntar(device, 'arranque', 'Se ha encendido, reiniciado o desenchufado', juntas=timedelta(minutes=2))
+        fila = apuntar(device, 'arranque', 'Se ha encendido, reiniciado o desenchufado', juntas=timedelta(minutes=2))
+        _reinicios_seguidos(device, fila)
         return
     m = re.match(r'repro evento 5 (\d+) ms (.*?) \[', datos)
     if m:
@@ -227,24 +228,96 @@ def de(device, dias=7, cuantas=60):
     return {'lista': filas, 'en_24h': sum(i.veces for i in qs.filter(fin__gte=hace24)), 'dias': dias}
 
 
+# Encender o desenchufar el deco es normal; que se reinicie solo muchas veces
+# no (fuente de alimentacion, o el deco se cuelga). 17/12/2026, Sergio.
+REINICIOS = 'Se ha reiniciado '          # + "N veces en 6 h..."
+REINICIOS_N = 3
+REINICIOS_EN = timedelta(hours=6)
+
+
+def _reinicios_seguidos(device, fila):
+    desde = timezone.now() - REINICIOS_EN
+    n = IncidenciaEquipo.objects.filter(device=device, tipo='arranque', fin__gte=desde).count()
+    if n >= REINICIOS_N and fila:
+        fila.detalle = ('%s%d veces en 6 h: si nadie lo ha desenchufado, la fuente de alimentacion '
+                        'o el deco se cuelga' % (REINICIOS, n))[:200]
+        fila.save(update_fields=['detalle'])
+
+
+# Un deco cuenta como problema con 3 o mas en el periodo: un corte suelto que
+# el portal arregla solo, o un parpadeo, le pasa a cualquiera de vez en cuando.
+MINIMO_APARATO = 3
+
+
 def q_problemas():
     """
     Las que son un problema. No cuentan el firmware ni los encendidos
-    (desenchufar es normal), ni apagar la tele de vez en cuando: la desconexion
-    HDMI solo cuenta si se repite (3 o mas seguidas, la tele o el cable fallan)
-    y no es la tele apagada que avisa una y otra vez (APAGADA).
+    (desenchufar es normal) salvo los reinicios seguidos, ni apagar la tele de
+    vez en cuando: la desconexion HDMI solo cuenta si se repite (3 o mas
+    seguidas, la tele o el cable fallan) y no es la tele apagada que avisa una
+    y otra vez (APAGADA).
     """
     from django.db.models import Q
-    return Q(tipo__in=PROBLEMAS) | (Q(tipo='hdmi', veces__gte=3) & ~Q(detalle=APAGADA))
+    return (Q(tipo__in=PROBLEMAS) | (Q(tipo='hdmi', veces__gte=3) & ~Q(detalle=APAGADA)) |
+            Q(tipo='arranque', detalle__startswith=REINICIOS))
+
+
+def aparatos_con_problemas(qs):
+    """Ids de los aparatos con MINIMO_APARATO o mas problemas en qs."""
+    from django.db.models import Sum
+    return (qs.filter(q_problemas()).order_by().values('device')
+            .annotate(n=Sum('veces')).filter(n__gte=MINIMO_APARATO).values('device'))
 
 
 def cuantas_24h(ids=None):
-    """{device_id: veces en 24 h} de las que son un problema, para el aviso de la lista."""
+    """{device_id: veces en 24 h} de los aparatos con problemas, para el aviso de la lista."""
     from django.db.models import Sum
     qs = IncidenciaEquipo.objects.filter(fin__gte=timezone.now() - timedelta(hours=24)).filter(q_problemas())
     if ids is not None:
         qs = qs.filter(device_id__in=ids)
-    return {r['device_id']: r['n'] for r in qs.values('device_id').annotate(n=Sum('veces'))}
+    return {r['device_id']: r['n'] for r in qs.order_by().values('device_id').annotate(n=Sum('veces'))
+            if r['n'] >= MINIMO_APARATO}
+
+
+A_LA_VEZ_DECOS = 5
+A_LA_VEZ_VENTANA = timedelta(minutes=5)
+_CANAL = re.compile(r'Se corto la imagen en (.*?) tras ')
+
+
+def cortes_a_la_vez(qs):
+    """
+    Cortes de imagen en el mismo canal en muchos decos a la vez: eso es el
+    canal o el CDN, no la casa del cliente. Devuelve [{canal, inicio, fin,
+    decos}] de los tramos con A_LA_VEZ_DECOS o mas decos distintos en
+    A_LA_VEZ_VENTANA, lo mas reciente primero.
+    """
+    por_canal = {}
+    for inicio, device_id, detalle in qs.filter(tipo='imagen').values_list('inicio', 'device_id', 'detalle'):
+        m = _CANAL.match(detalle or '')
+        if m:
+            por_canal.setdefault(m.group(1), []).append((inicio, device_id))
+    tramos = []
+    for canal, cortes in por_canal.items():
+        cortes.sort()
+        actual = None
+        for i in range(len(cortes)):
+            j = i
+            decos = set()
+            while j < len(cortes) and cortes[j][0] - cortes[i][0] <= A_LA_VEZ_VENTANA:
+                decos.add(cortes[j][1])
+                j += 1
+            if len(decos) < A_LA_VEZ_DECOS:
+                continue
+            ini, fin = cortes[i][0], cortes[j - 1][0]
+            if actual and ini <= actual['fin']:
+                actual['fin'] = max(actual['fin'], fin)
+                actual['ids'] |= decos
+            else:
+                actual = {'canal': canal, 'inicio': ini, 'fin': fin, 'ids': set(decos)}
+                tramos.append(actual)
+    for t in tramos:
+        t['decos'] = len(t.pop('ids'))
+    return sorted(tramos, key=lambda t: t['inicio'], reverse=True)
 
 
 def resumen():

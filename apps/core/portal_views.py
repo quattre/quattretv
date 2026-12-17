@@ -1733,7 +1733,9 @@ def incidencias_list(request):
     tipo = request.GET.get('tipo', '') or 'problemas'
     lista = qs
     if tipo == 'problemas':
-        lista = qs.filter(incidencias.q_problemas())
+        # Y solo de los aparatos que lo repiten (3 o mas): uno suelto le pasa
+        # a cualquiera. Los sueltos a la vez en un canal salen en "a la vez".
+        lista = qs.filter(incidencias.q_problemas(), device__in=incidencias.aparatos_con_problemas(qs))
     elif tipo != 'todos':
         lista = qs.filter(tipo=tipo)
     lista = lista.order_by('-fin')
@@ -1764,6 +1766,8 @@ def incidencias_list(request):
         'tipos': tipos,
         'q': q,
         'ranking': ranking,
+        'a_la_vez': incidencias.cortes_a_la_vez(qs)[:20],
+        'a_la_vez_decos': incidencias.A_LA_VEZ_DECOS,
         'total': lista.count(),
     }
     return render(request, 'portal/pages/incidencias.html', context)
