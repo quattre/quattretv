@@ -74,7 +74,7 @@
             </div>
         </div>
         <div id="incidencias" class="bg-white rounded-xl shadow-sm p-6 mt-6 space-y-2">
-            <p class="text-sm font-semibold text-gray-800"><i class="bi bi-exclamation-triangle"></i> Incidencias del equipo <a href="{% url 'portal:incidencias' %}?periodo=7d&q={{ device.mac_address|urlencode }}" class="ml-2 text-xs font-normal text-blue-600 hover:underline">ver en el registro</a>
+            <p class="text-sm font-semibold text-gray-800"><i class="bi bi-exclamation-triangle"></i> Incidencias del equipo <a href="{% url 'portal:incidencias' %}?periodo=7d&tipo=todos&q={{ device.mac_address|urlencode }}" class="ml-2 text-xs font-normal text-blue-600 hover:underline">ver en el registro</a>
                 {% if incidencias.en_24h %}<span class="ml-2 px-2 py-0.5 rounded bg-orange-100 text-orange-800 text-xs">{{ incidencias.en_24h }} en 24 h</span>{% endif %}</p>
             {% if incidencias.lista %}
             <div class="border border-gray-200 rounded-lg overflow-hidden max-h-[32rem] overflow-y-auto">

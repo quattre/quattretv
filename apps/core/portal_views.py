@@ -1730,7 +1730,8 @@ def incidencias_list(request):
     # monton de avisos que no tienen sentido"): apagar la tele, encender el
     # deco o cambiar el firmware es lo normal y tapaba lo demas (3.124 filas
     # en 24 h, casi todas "tele desconectada").
-    tipo = request.GET.get('tipo', '') or 'problemas'
+    # Buscando un deco o un cliente (q) se ve todo lo suyo (18/12/2026).
+    tipo = request.GET.get('tipo', '') or ('todos' if q else 'problemas')
     lista = qs
     if tipo == 'problemas':
         # Y solo de los aparatos que lo repiten (3 o mas): uno suelto le pasa
@@ -1750,7 +1751,7 @@ def incidencias_list(request):
     tipos = [{'tipo': t, 'nombre': n, 'n': por_tipo.get(t, {}).get('n', 0),
               'aparatos': por_tipo.get(t, {}).get('aparatos', 0),
               'color': incidencias.COLORES.get(t, '')} for t, n in IncidenciaEquipo.TIPOS]
-    ranking = list(qs.filter(tipo__in=incidencias.PROBLEMAS).values(
+    ranking = list(qs.filter(incidencias.q_problemas()).values(
         'device', 'device__mac_address', 'device__model', 'device__user__username')
         .annotate(n=Sum('veces')).order_by('-n')[:15])
     context = {

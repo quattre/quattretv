@@ -67,6 +67,19 @@ APAGADA = ('La tele esta apagada o en reposo con el deco encendido: avisa de que
            'cada pocos segundos (normal en algunas teles)')
 SERIE = timedelta(minutes=5)       # sin avisos durante esto, la tanda de la tele apagada se acaba
 LARGO = 5000                       # ms fuera: menos es un parpadeo
+# De 5 s a 1 min fuera, y sin otro aviso en los 15 min siguientes (si lo hay
+# es la tele apagada que avisa una y otra vez y pasa a APAGADA), casi nunca es
+# apagar la tele: es un negro que el cliente ve (18/12/2026, deco 930 "se
+# queja de pantallazos en negro" y no salia nada en "Solo problemas").
+CORTO_MAX = 60000
+CORTO = ' (si nadie ha tocado la tele, el cliente ha visto negro: cable, entrada o ahorro de energia de la tele)'
+AL_ENCENDER = ', al encender el deco'       # la tele y el deco se conectan al arrancar: es normal
+RX_CORTO = r'volvio tras [0-9]+ s( \(|$)'   # los de 5 s a 1 min, sin AL_ENCENDER
+
+
+def _recien_encendido(device, ahora):
+    return IncidenciaEquipo.objects.filter(device=device, tipo='arranque',
+                                           fin__gte=ahora - timedelta(minutes=2)).exists()
 
 
 def _ultima_hdmi(device):
@@ -125,7 +138,12 @@ def _tele_vuelve(device, ms):
         u.fin = ahora
         u.save(update_fields=['fin'])
         return False
-    u.detalle = (VOLVIO + _minutos(ms)) if ms >= LARGO else PARPADEO
+    if ms >= LARGO:
+        u.detalle = VOLVIO + _minutos(ms)
+        if ms < CORTO_MAX:
+            u.detalle += AL_ENCENDER if _recien_encendido(device, ahora) else CORTO
+    else:
+        u.detalle = PARPADEO
     u.fin = ahora
     u.save(update_fields=['detalle', 'fin'])
     return ms < LARGO
@@ -178,7 +196,7 @@ def desde_diag(device, datos, equipo_antes=None):
             # MAG540 cada 13 s en algunas teles). La imagen no se va: no es nada.
             return
         ms = int(m.group(1))
-        if _tele_vuelve(device, ms):
+        if _tele_vuelve(device, ms) and not _recien_encendido(device, timezone.now()):
             apuntar(device, 'hdmi_parpadeo',
                     'El HDMI ha parpadeado (%d ms) con la tele encendida: cable, entrada o ahorro de energia de la tele' % ms)
         return
@@ -255,10 +273,12 @@ def q_problemas():
     (desenchufar es normal) salvo los reinicios seguidos, ni apagar la tele de
     vez en cuando: la desconexion HDMI solo cuenta si se repite (3 o mas
     seguidas, la tele o el cable fallan) y no es la tele apagada que avisa una
-    y otra vez (APAGADA).
+    y otra vez (APAGADA), o si se fue de 5 s a 1 min con la tele encendida
+    (RX_CORTO: un negro).
     """
     from django.db.models import Q
     return (Q(tipo__in=PROBLEMAS) | (Q(tipo='hdmi', veces__gte=3) & ~Q(detalle=APAGADA)) |
+            Q(tipo='hdmi', detalle__regex=RX_CORTO) |
             Q(tipo='arranque', detalle__startswith=REINICIOS))
 
 
